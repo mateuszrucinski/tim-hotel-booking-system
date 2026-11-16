@@ -1,0 +1,44 @@
+#outlet {
+    --lumo-primary-text-color: hsl(145, 72%, 30%);
+}
+
+vaadin-button.big-round {
+    color: yellow;
+    background: black;
+}
+
+/*vaadin-button {
+    color: var(--lumo-error-text-color);
+}*/
+
+.center-title {
+    text-align: center;
+}
+
+vaadin-notification-card {
+    margin-top: 50px;
+}
+
+/*lista kafelkow*/
+.cards {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--lumo-space-m);
+    padding: var(--lumo-space-m);
+    box-sizing: border-box;
+}
+
+/*kafelek*/
+.card {
+    box-shadow: var(--lumo-box-shadow-s);
+    border-radius: var(--lumo-border-radius-m);
+    padding: var(--lumo-space-m);
+    background: white;
+    flex: 0 1 260px;
+}
+
+@media (max-width: 600px) {
+    .room-card {
+        flex: 1 1 100%;
+    }
+}
