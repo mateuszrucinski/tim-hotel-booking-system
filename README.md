@@ -96,3 +96,49 @@ cd hotel-booking-system-production
 ```
 
 Aplikacja wystartuje na `http://localhost:8080`. Konta testowe: `admin` / `123`, `guest` / `456`. Konsola H2 jest pod `/h2-console`.
+
+## Uruchomienie frontendu (Flutter)
+
+### Wymagania
+
+- Zainstalowany [Flutter SDK](https://docs.flutter.dev/install) (wersja stable).
+- Przeglądarka internetowa.
+
+Poprawność instalacji Fluttera można sprawdzić za pomocą poleceń:
+
+```bash
+flutter --version
+flutter doctor
+```
+
+### Uruchomienie aplikacji
+
+Z głównego katalogu repozytorium należy wykonać:
+
+```bash
+cd client
+flutter pub get
+flutter run -d web-server --web-port=3000
+```
+
+Aplikacja będzie dostępna pod adresem:
+
+http://localhost:3000
+
+Alternatywnie można uruchomić aplikację bezpośrednio w przeglądarce Google Chrome:
+
+```bash
+flutter run -d chrome --web-port=3000
+```
+
+### Przydatne polecenia
+
+| Polecenie | Opis |
+|-----------|------|
+| `flutter pub get` | Pobranie zależności projektu |
+| `flutter analyze` | Statyczna analiza kodu |
+| `flutter test` | Uruchomienie testów |
+| `flutter build web` | Zbudowanie wersji webowej |
+| `flutter devices` | Wyświetlenie dostępnych urządzeń |
+
+Do korzystania z funkcjonalności wymagających komunikacji z API konieczne jest również uruchomienie backendu Spring Boot na porcie 8080.
