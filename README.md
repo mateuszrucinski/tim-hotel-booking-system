@@ -8,10 +8,20 @@ Aplikacja umożliwia klientom hotelu założenie konta i przeglądanie dostępny
 
 | Warstwa | Technologia |
 |---|---|
-| Baza danych | PostgreSQL |
+| Baza danych backendu | PostgreSQL |
+| Lokalna baza aplikacji Flutter | SQLite |
+| Komunikacja aplikacji z backendem | HTTP (REST) i WebSocket |
 | Backend | Spring Boot (Spring Data JPA, Flyway, PostgreSQL Driver, Rest Repositories, Spring Web, Spring Security, Lombok) |
 | Aplikacja mobilna | Flutter |
 | Autoryzacja | Keycloak |
+
+## Wymagania projektowe frontendu
+
+- **Testy jednostkowe** mają obejmować logikę rezerwacji, obsługę lokalnych danych i reakcje na zdarzenia. Muszą działać bez uruchamiania backendu.
+- **SQLite/Room** – we Flutterze wybieramy SQLite. Gość ma móc zapisać wyszukiwanie i odtworzyć filtry po ponownym uruchomieniu aplikacji.
+- **HTTP i WebSocket** – aplikacja pobiera dane i wysyła operacje przez REST. Przez WebSocket otrzymuje powiadomienia o zmianach dostępności pokoi i statusów rezerwacji, aby odświeżać otwarte widoki.
+
+[Plan frontendu](client/PLAN.md) zawiera etapy wdrożenia i kryteria odbioru tych wymagań.
 
 ---
 
@@ -80,6 +90,7 @@ W katalogu `hotel-booking-system-production/` leży wcześniejszy projekt, na kt
 4. **Integracja z Keycloakiem.** Realm, klient dla aplikacji Flutter, role `GUEST` / `ADMIN`, konfiguracja `spring-boot-starter-oauth2-resource-server`.
 5. **Spójność stanu pokoju.** Zmiany stanu pokoju i rezerwacji powinny dziać się w jednej transakcji w serwisie, a nie w widoku (dziś np. check-in zmienia stan pokoju w `ReservationRoomDetailsView`).
 6. **Rest Repositories (Spring Data REST)** są w naszym stacku. Można ich użyć do prostego CRUD-a admina, a logikę rezerwacji zostawić w zwykłych kontrolerach.
+7. **WebSocket.** Backend powinien po zatwierdzeniu zmian wysyłać zdarzenia o dostępności pokoi i zmianach rezerwacji. Zdarzenia dotyczące konkretnej rezerwacji mogą otrzymać wyłącznie jej właściciel i uprawnieni administratorzy.
 
 ### Propozycja podziału pracy
 
