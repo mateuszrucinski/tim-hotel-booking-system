@@ -1,0 +1,106 @@
+# Plan frontendu – rezerwacje hotelowe
+
+**Pierwsze demo** ma działać bez Spring Boota i Keycloaka. Gość zapisuje wyszukiwanie w SQLite, rezerwuje pokój i widzi kod w „Moich rezerwacjach”. Po anulowaniu pokój znów jest dostępny w tym terminie.
+
+## Obowiązkowe wymagania i kryteria odbioru
+
+| Wymaganie | Jak sprawdzimy realizację |
+|---|---|
+| Testy jednostkowe | `flutter test test/unit` przechodzi bez sieci, Spring Boota i Keycloaka. Testy obejmują reguły rezerwacji, zapisane wyszukiwania i obsługę zdarzeń. |
+| SQLite/Room | Wybieramy SQLite. Po restarcie na telefonie i po odświeżeniu strony gość A może odtworzyć zapisane filtry. Gość B nie widzi wpisów A. |
+| HTTP oraz WebSocket | W dwóch sesjach połączonych z tym samym serwerem rezerwacja przez HTTP w sesji A powoduje zdarzenie WebSocket i automatyczne odświeżenie dostępności w sesji B. |
+
+## Punkt wyjścia
+
+- [Główne README](../README.md) opisuje zakres aplikacji. Aplikacja startuje od formularza logowania. Konta demonstracyjne to `anna@example.com`, `jan@example.com` i `admin@example.com`. Wspólne hasło testowe to `demo123`.
+- [RoomController we wzorcu](../hotel-booking-system-production/src/main/java/pl/mati/hotel_booking_system/controller/RoomController.java) udostępnia listy pokoi (`GET /api/room/rooms`, `GET /api/room/rooms/available`) i dodawanie pokoju (`POST /api/room`). Dostępność zależy tam od bieżącego stanu pokoju, bez dat pobytu.
+- Docelowe API, format zdarzeń WebSocket i konfiguracja Keycloaka pozostają do uzgodnienia. Poniższe modele, reguły mocków i podział kodu to propozycja na start.
+
+## 1. Szkielet aplikacji i mocki
+
+- [x] Zastąpić licznik aplikacją z polskimi etykietami, wspólnym motywem i nawigacją. Na telefonie użyć dolnego paska, na szerokim ekranie bocznego menu. Zastąpić test licznika testem startu aplikacji.
+- [ ] W `lib/app/` skonfigurować nawigację, sesję i wybór źródła danych. W `lib/features/` wydzielić moduły `auth`, `rooms`, `reservations` i `admin`. Umieścić wspólne dane testowe w `lib/data/mock/`.
+- [ ] Zdefiniować modele pokoju (ID, typ, cena za noc, stan), rezerwacji (ID, kod, pokój, gość, daty, kwota, status) i użytkownika (ID, login, rola).
+- [ ] Wydzielić interfejsy sesji oraz repozytoriów pokoi, rezerwacji i użytkowników. Na czas pierwszego demo symulować stan serwera w pamięci do restartu aplikacji. Zapisane wyszukiwania przechowywać osobno w SQLite.
+- [ ] W `lib/data/realtime/` wydzielić źródło zdarzeń. W pierwszym demo emitować zdarzenia z mocków i umożliwić symulację zmiany dokonanej przez drugiego gościa. Ten sam kod obsługi zdarzeń wykorzystać później z WebSocket.
+- [ ] Założyć `test/unit/` i dodać pierwsze testy przy implementacji reguł. Wstrzykiwać bieżącą datę, repozytoria i źródło zdarzeń, żeby testy dawały powtarzalne wyniki.
+- [ ] Przygotować dwóch gości i administratora, pokoje typu `SINGLE`, `DOUBLE`, `SUITE` w różnych cenach oraz pobyty przeszłe, dzisiejsze i przyszłe względem daty uruchomienia.
+- [x] Dodać logowanie e-mailem i hasłem i wylogowanie. Gość ma dostęp do „Pokoi” i „Moich rezerwacji”, administrator do panelu zarządzania.
+- [x] Dodać rejestrację gościa z potwierdzeniem hasła i kontrolą zajętego adresu. Konta demonstracyjne utworzone w formularzu działają do restartu aplikacji.
+- [ ] Sprawdzać rolę również przy bezpośrednim wejściu na adres ekranu.
+
+## 2. Pierwsze demo – rezerwacja i anulowanie
+
+- [x] **Wyszukiwarka** – wybrać przyjazd i wyjazd, opcjonalnie typ pokoju oraz cenę za noc od/do. Sprawdzać kolejność dat, nieujemne ceny i minimum ≤ maksimum. Dodać czyszczenie filtrów.
+- [ ] **Wyniki i szczegóły** – pokazać pokoje dostępne przez cały pobyt, typ, cenę za noc, liczbę nocy i koszt pobytu. Zachować filtry po powrocie do wyników.
+- [ ] **Potwierdzenie** – pokazać pokój, daty i kwotę. Zablokować ponowne wysłanie podczas zapisu. Po sukcesie pokazać kod i przejście do rezerwacji. Przy konflikcie odświeżyć wyniki z zachowaniem kryteriów.
+- [ ] **Moje rezerwacje** – pokazać tylko pobyty zalogowanego gościa, z podziałem na bieżące, przyszłe i historię. W szczegółach umożliwić anulowanie aktywnej rezerwacji po potwierdzeniu. Odświeżyć listę i dostępność.
+- [ ] Dla list i formularzy obsłużyć ładowanie, brak wyników, błąd i ponowienie. W mockach umożliwić wymuszenie błędu i konfliktu terminu.
+
+### SQLite – zapisane wyszukiwania
+
+- [ ] W `lib/data/local/` dodać wersjonowany schemat SQLite i repozytorium wyszukiwań. Proponowana biblioteka to [Drift dla Androida, iOS i web](https://drift.simonbinder.eu/platforms/). Dla Flutter Web przygotować [moduł SQLite w WebAssembly i skrypt workera](https://drift.simonbinder.eu/platforms/web/).
+- [ ] W tabeli `saved_searches` przechowywać ID wpisu, właściciela, nazwę, daty, typ pokoju i widełki cenowe. Rozdzielić wpisy według trybu i ID konta. Każdy odczyt, edycję i usunięcie ograniczyć do bieżącego właściciela.
+- [ ] Przy filtrach dodać „Zapisz wyszukiwanie” i „Zapisane”. Umożliwić odtworzenie, edycję i usunięcie wpisu. Przy nieaktualnych datach poprosić o nowy termin. Po odtworzeniu pobrać aktualne ceny i dostępność z repozytorium pokoi.
+
+### Reguły dostępności w mockach
+
+Liczymy noce w przedziale `[startDate, endDate)`. Wyjazd musi wypadać po przyjeździe. Rezerwacja od 10 do 12 maja zajmuje dwie noce. Kolejny gość może przyjechać 12 maja, ale nie 11 maja.
+
+Przy wyszukiwaniu i ponownie przy zapisie sprawdzić, czy dla tego samego pokoju istnieje rezerwacja `ACTIVE` lub `CHECKED_IN`, dla której `start < istniejącyKoniec && koniec > istniejącyStart`. Anulowane pobyty nie blokują terminu. Po integracji o przyjęciu rezerwacji rozstrzyga serwer.
+
+**Test odbioru** – gość A rezerwuje pokój, gość B nie widzi tego pokoju w kolidującym terminie ani cudzej rezerwacji na swoim koncie. Po anulowaniu przez A gość B może zarezerwować ten sam termin.
+
+## 3. Zameldowanie i wymeldowanie
+
+- [ ] W szczegółach pokazać dozwolone akcje według statusu i dat pobytu. Na mockach umożliwić zameldowanie w dniu przyjazdu i wymeldowanie po zameldowaniu. Potwierdzić reguły czasowe z backendem.
+- [ ] Obsłużyć przejścia `ACTIVE → CHECKED_IN → CHECKED_OUT` i `ACTIVE → CANCELLED`. Po każdej akcji odświeżyć szczegóły, listę pobytów i dane pokoju. Zakończone i anulowane pobyty pozostawić w historii.
+
+## 4. Panel administratora
+
+- [ ] **Pokoje** – lista, filtrowanie, dodawanie, edycja typu i ceny, usuwanie z potwierdzeniem. Obsłużyć odmowę usunięcia pokoju z rezerwacjami.
+- [ ] **Rezerwacje** – lista wszystkich pobytów, filtry po gościu, terminie i statusie, szczegóły oraz anulowanie. Uzgodnić możliwość dodawania i zmiany pobytu w imieniu gościa.
+- [ ] **Użytkownicy** – lista, wyszukiwanie po loginie i filtr roli. Ustalić, które operacje na kontach udostępni backend, a które pozostaną w Keycloaku. Na tej podstawie dodać dostępne akcje.
+
+## 5. Podłączanie backendu
+
+Ustalenia można prowadzić równolegle z pierwszym demo. Podłączać kolejne funkcje po udostępnieniu ich przez backend.
+
+| Obszar | Co uzgodnić i wdrożyć |
+|---|---|
+| Sesja | Logowanie, rejestracja i wylogowanie przez Keycloak. Ustalić realm, klienta, adresy powrotu dla web i mobile, źródło ról `GUEST` i `ADMIN` oraz obsługę wygaśnięcia sesji. |
+| Pokoje | Uzgodnić parametry dat, typu i cen, format odpowiedzi, walutę oraz sposób zwracania kosztu pobytu. |
+| Rezerwacje | Uzgodnić tworzenie, listę własnych pobytów, szczegóły, anulowanie, check-in i check-out. Potwierdzić nazwy statusów, format dat, strefę czasową hotelu i odpowiedź przy konflikcie terminu. |
+| WebSocket | Ustalić adres, protokół, uwierzytelnianie sesji na web i mobile, zakres subskrypcji oraz format zdarzeń emitowanych po zatwierdzeniu zmian przez serwer. |
+| Administrator | Ustalić operacje i uprawnienia dla pokoi, użytkowników i rezerwacji oraz format list i błędów. |
+
+- [ ] Dodać konfigurację adresów HTTP i WebSocket oraz trybu `mock` / `api`. W trybie API podmienić implementacje zdalnych repozytoriów, sesji i źródła zdarzeń. Przy awarii API wyświetlić błąd bez przełączania na fikcyjne dane.
+- [ ] Obsłużyć błędy walidacji, brak sesji, brak uprawnień, brak zasobu, konflikt i utratę połączenia. Sprawdzić dostęp z przeglądarki na porcie 3000 oraz z urządzenia mobilnego.
+- [ ] Zaktualizować [README klienta](README.md) o uruchamianie obu trybów, konfigurację i scenariusze demonstracyjne.
+
+### HTTP i WebSocket – aktualizacja otwartych ekranów
+
+- [ ] Przez HTTP pobierać dane i wykonywać operacje, w tym rezerwację, anulowanie, zameldowanie i wymeldowanie. O wyniku operacji decyduje odpowiedź serwera. WebSocket sygnalizuje, które dane pobrać ponownie.
+- [ ] Po zdarzeniu `availabilityChanged` z ID pokoju i zakresem dat odświeżyć przez HTTP wyniki dla kolidującego terminu, zachowując filtry. Nie rozsyłać danych gościa ani kodu rezerwacji.
+- [ ] Po zdarzeniu `reservationChanged` odświeżyć „Moje rezerwacje”, otwarte szczegóły i listę administratora odpowiednio do uprawnień. Serwer kieruje zdarzenie tylko do właściciela i uprawnionych administratorów.
+- [ ] Po utracie połączenia zachować działanie HTTP, pokazać przerwę w aktualizacjach i ponawiać połączenie z rosnącym odstępem. Po powrocie wznowić subskrypcje i pobrać aktualne dane. Przy wylogowaniu zamknąć połączenie i anulować ponowienia.
+- [ ] Jeśli Spring Boot nie będzie gotowy, do próby z dwiema sesjami przygotować lokalny serwer testowy ze wspólnym stanem, HTTP i prawdziwym WebSocket. Strumień zdarzeń w pamięci wystarczy do testów jednostkowych i pierwszego demo.
+
+## 6. Weryfikacja każdego etapu
+
+- [ ] **Testy jednostkowe domeny** – sprawdzić filtry, liczenie nocy i kwot, kolizje i sąsiadujące terminy, izolację kont oraz dozwolone i zabronione przejścia statusów.
+- [ ] **Testy jednostkowe zapisanych wyszukiwań** – z atrapą repozytorium sprawdzić walidację, wybór konta i odtworzenie filtrów po upływie terminu. Osobno przetestować zapis, odczyt po ponownym otwarciu, edycję i usuwanie w rzeczywistej testowej bazie SQLite.
+- [ ] **Testy jednostkowe zdarzeń** – na kontrolowanym strumieniu sprawdzić parsowanie, odświeżenie dla właściwego terminu, zignorowanie obcego zakresu dat, ponowne połączenie i zatrzymanie aktualizacji po wylogowaniu.
+- [ ] **Test integracyjny HTTP i WebSocket** – otworzyć te same wyniki w dwóch sesjach. Po rezerwacji przez A pokój znika u B bez ręcznego odświeżania. Odłączyć WebSocket u B, anulować pobyt u A i sprawdzić powrót pokoju po ponownym połączeniu B.
+- [ ] Testami widgetów objąć nawigację według roli, formularze, komunikaty błędów i blokadę podwójnego zapisu. Sprawdzić ręcznie układ na telefonie i w przeglądarce.
+- [ ] Powtórzyć test odbioru, zameldowanie, wymeldowanie i zmianę ceny przez administratora najpierw na mockach, potem z API.
+
+Polecenia z katalogu `client/` zgodne ze sposobem uruchamiania opisanym w głównym README
+
+```bash
+flutter pub get
+flutter analyze
+flutter test
+flutter build web
+flutter run -d web-server --web-port=3000
+```
