@@ -34,7 +34,7 @@
 - [x] **Wyszukiwarka** – wybrać przyjazd i wyjazd, opcjonalnie typ pokoju oraz cenę za noc od/do. Sprawdzać kolejność dat, nieujemne ceny i minimum ≤ maksimum. Dodać czyszczenie filtrów.
 - [ ] **Wyniki i szczegóły** – pokazać pokoje dostępne przez cały pobyt, typ, cenę za noc, liczbę nocy i koszt pobytu. Zachować filtry po powrocie do wyników.
 - [ ] **Potwierdzenie** – pokazać pokój, daty i kwotę. Zablokować ponowne wysłanie podczas zapisu. Po sukcesie pokazać kod i przejście do rezerwacji. Przy konflikcie odświeżyć wyniki z zachowaniem kryteriów.
-- [ ] **Moje rezerwacje** – pokazać tylko pobyty zalogowanego gościa, z podziałem na bieżące, przyszłe i historię. W szczegółach umożliwić anulowanie aktywnej rezerwacji po potwierdzeniu. Odświeżyć listę i dostępność.
+- [x] **Moje rezerwacje** – pokazać tylko pobyty zalogowanego gościa, z podziałem na bieżące, przyszłe i historię. W szczegółach umożliwić anulowanie aktywnej rezerwacji po potwierdzeniu. Odświeżyć listę i dostępność.
 - [ ] Dla list i formularzy obsłużyć ładowanie, brak wyników, błąd i ponowienie. W mockach umożliwić wymuszenie błędu i konfliktu terminu.
 
 ### SQLite – zapisane wyszukiwania
@@ -58,7 +58,7 @@ Przy wyszukiwaniu i ponownie przy zapisie sprawdzić, czy dla tego samego pokoju
 
 ## 4. Panel administratora
 
-- [ ] **Pokoje** – lista, filtrowanie, dodawanie, edycja typu i ceny, usuwanie z potwierdzeniem. Obsłużyć odmowę usunięcia pokoju z rezerwacjami.
+- [x] **Pokoje** – lista, filtrowanie, dodawanie, edycja typu i ceny, usuwanie z potwierdzeniem. Obsłużyć odmowę usunięcia pokoju z bieżącymi lub przyszłymi rezerwacjami.
 - [ ] **Rezerwacje** – lista wszystkich pobytów, filtry po gościu, terminie i statusie, szczegóły oraz anulowanie. Uzgodnić możliwość dodawania i zmiany pobytu w imieniu gościa.
 - [ ] **Użytkownicy** – lista, wyszukiwanie po loginie i filtr roli. Ustalić, które operacje na kontach udostępni backend, a które pozostaną w Keycloaku. Na tej podstawie dodać dostępne akcje.
 

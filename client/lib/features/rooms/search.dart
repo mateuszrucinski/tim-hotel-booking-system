@@ -3,19 +3,21 @@ import 'package:material_ui/material_ui.dart';
 import 'catalog.dart';
 
 class RoomSearch extends StatefulWidget {
-  const RoomSearch({super.key});
+  const RoomSearch({super.key, required this.catalog, required this.onBook});
+  final RoomCatalog catalog;
+  final void Function(Room, Stay) onBook;
   @override
   State<RoomSearch> createState() => _RoomSearchState();
 }
 
 class _RoomSearchState extends State<RoomSearch> {
   final today = DateUtils.dateOnly(DateTime.now());
-  late final catalog = RoomCatalog.demo(today);
+
   late final initial = Stay(today, DateUtils.addDaysToDate(today, 1));
   late Stay stay = initial;
   RoomType? type;
-  static const fullRange = RangeValues(0, 600);
-  RangeValues prices = fullRange;
+  late final fullRange = RangeValues(0, widget.catalog.priceLimit.toDouble());
+  late RangeValues prices = fullRange;
 
   void reset() => setState(() {
     stay = initial;
@@ -47,7 +49,7 @@ class _RoomSearchState extends State<RoomSearch> {
     final theme = Theme.of(context);
     final green = theme.colorScheme.primary;
     final format = MaterialLocalizations.of(context).formatCompactDate;
-    final results = catalog.search(
+    final results = widget.catalog.search(
       stay,
       type: type,
       min: prices.start.round(),
@@ -147,8 +149,8 @@ class _RoomSearchState extends State<RoomSearch> {
                       child: RangeSlider(
                         padding: const EdgeInsets.symmetric(horizontal: 10),
                         values: prices,
-                        max: 600,
-                        divisions: 60,
+                        max: fullRange.end,
+                        divisions: (fullRange.end ~/ 10).clamp(1, 100),
                         onChanged: (value) => setState(() => prices = value),
                       ),
                     ),
@@ -161,7 +163,7 @@ class _RoomSearchState extends State<RoomSearch> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(
-                    'Dostępne pokoje (${results.length})',
+                    'Dostępne pokoje · ${results.length}',
                     style: theme.textTheme.titleMedium,
                   ),
                   TextButton(
@@ -227,6 +229,10 @@ class _RoomSearchState extends State<RoomSearch> {
                               ),
                             ),
                             Text('$nights × ${room.price} zł'),
+                            FilledButton(
+                              onPressed: () => widget.onBook(room, stay),
+                              child: const Text('Rezerwuj'),
+                            ),
                           ],
                         ),
                       ],

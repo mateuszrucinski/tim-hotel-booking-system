@@ -1,3 +1,5 @@
+import '../rooms/catalog.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'account.dart';
@@ -11,6 +13,7 @@ class Welcome extends StatefulWidget {
 }
 
 class _WelcomeState extends State<Welcome> {
+  final catalog = RoomCatalog.demo(DateTime.now());
   final auth = DemoAuth();
   final name = TextEditingController();
   bool registering = false;
@@ -68,7 +71,7 @@ class _WelcomeState extends State<Welcome> {
     });
     Navigator.push<void>(
       context,
-      MaterialPageRoute(builder: (_) => Dashboard(account)),
+      MaterialPageRoute(builder: (_) => Dashboard(account, catalog)),
     );
   }
 
