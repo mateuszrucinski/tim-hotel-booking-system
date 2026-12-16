@@ -1,0 +1,3 @@
+# Sekrety i certyfikaty wdrożenia
+.env
+deploy/certs/

@@ -165,6 +165,8 @@ Bez tokena API zwraca `401`, z tokenem bez wymaganej roli `403`.
 | `KEYCLOAK_AUDIENCE` | `hotel-api` | Wymagany odbiorca tokena. |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:3000` | Adresy frontendu (lista po przecinku). |
 
+Na serwerze te wartości ustawia `docker-compose.prod.yml` na podstawie `PUBLIC_URL` (patrz [Wdrożenie na serwer](#wdrożenie-na-serwer)).
+
 ### Dane dla aplikacji Flutter
 
 | Parametr | Wartość |
@@ -176,6 +178,42 @@ Bez tokena API zwraca `401`, z tokenem bez wymaganej roli `403`.
 | Role | `realm_access.roles` w access tokenie: `GUEST` lub `ADMIN` |
 
 Logowanie we Flutterze obsługuje pakiet [`oidc`](https://pub.dev/packages/oidc) (`client/lib/features/auth/keycloak_session.dart`). Rejestracja to ta sama ścieżka z parametrem `prompt=create`, więc Keycloak od razu pokazuje formularz zakładania konta.
+
+## Wdrożenie na serwer
+
+`docker-compose.prod.yml` uruchamia cztery kontenery. Na zewnątrz wystawiony jest tylko nginx, a całość działa pod jednym adresem `PUBLIC_URL`:
+
+| Kontener | Rola |
+|---|---|
+| `web` (nginx) | HTTPS; serwuje Flutter Web (`/`), przekazuje `/api/` do backendu i `/auth/` do Keycloaka |
+| `backend` | Spring Boot (Resource Server) |
+| `keycloak` | Keycloak w trybie produkcyjnym (`start`), dane w PostgreSQL |
+| `postgres` | PostgreSQL 18 z bazami `keycloak` i `hotel` (ta druga czeka na JPA/Flyway w backendzie) |
+
+Jeden adres dla aplikacji, API i logowania oznacza brak CORS, jeden certyfikat i jeden obraz frontendu pod dowolną domeną (aplikacja liczy adres Keycloaka względem własnego adresu).
+
+1. Skopiuj `.env.example` do `.env`, ustaw `PUBLIC_URL` (np. `https://hotel.example.com`) i wygeneruj hasła.
+2. Umieść certyfikat TLS w `deploy/certs/fullchain.pem` i `deploy/certs/privkey.pem` (np. z Let's Encrypt / certbot; katalog jest w `.gitignore`).
+3. Uruchom:
+
+   ```bash
+   docker compose -f docker-compose.prod.yml up -d --build
+   ```
+
+- Aplikacja: `PUBLIC_URL`, konsola Keycloaka: `PUBLIC_URL/auth/admin` (konto z `KC_ADMIN_*`).
+- Realm importuje się tylko przy pierwszym starcie (pusta baza). Potem zmiany robi się w konsoli Keycloaka.
+- Przed prawdziwym udostępnieniem usuń konta demonstracyjne i wyłącz klienta `hotel-dev` (logowanie hasłem bez przeglądarki).
+
+**Lokalny test wersji produkcyjnej** – samopodpisany certyfikat i port 8443 (przeglądarka pokaże ostrzeżenie o certyfikacie):
+
+```bash
+mkdir -p deploy/certs
+openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj "/CN=localhost" \
+  -addext "subjectAltName=DNS:localhost" \
+  -keyout deploy/certs/privkey.pem -out deploy/certs/fullchain.pem
+```
+
+W `.env` ustaw `PUBLIC_URL=https://localhost:8443`, `HTTP_PORT=8081`, `HTTPS_PORT=8443`.
 
 ## Uruchomienie frontendu (Flutter)
 

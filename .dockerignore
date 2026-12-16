@@ -1,0 +1,8 @@
+# Kontekst budowania obrazu "web" (client/Dockerfile) to katalog główny repo – wysyłamy tylko to, czego potrzebuje.
+*
+!client
+!deploy/nginx
+client/build
+client/.dart_tool
+client/android/.gradle
+client/ios/Pods
