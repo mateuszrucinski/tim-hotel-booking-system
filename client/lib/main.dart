@@ -1,11 +1,24 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'app/config.dart';
+import 'features/auth/keycloak_session.dart';
+import 'features/auth/session.dart';
 import 'features/auth/welcome.dart';
 
-void main() => runApp(const HotelApp());
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  final config = AppConfig.fromEnvironment(Uri.base);
+  final session = config.authMode == AuthMode.keycloak
+      ? KeycloakSession(config)
+      : null;
+  runApp(HotelApp(session: session));
+}
 
 class HotelApp extends StatelessWidget {
-  const HotelApp({super.key});
+  const HotelApp({super.key, this.session});
+
+  /// Sesja Keycloaka; `null` oznacza tryb demonstracyjny.
+  final AuthSession? session;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -19,6 +32,6 @@ class HotelApp extends StatelessWidget {
       colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff17584e))
           .copyWith(primary: const Color(0xff154e46)),
     ),
-    home: const Welcome(),
+    home: Welcome(session: session),
   );
 }

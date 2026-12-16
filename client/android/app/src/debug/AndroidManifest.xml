@@ -4,4 +4,7 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Tylko debug: lokalny Keycloak działa po HTTP (http://localhost:8180 przez `adb reverse`).
+         Wersja release łączy się wyłącznie po HTTPS. -->
+    <application android:usesCleartextTraffic="true"/>
 </manifest>

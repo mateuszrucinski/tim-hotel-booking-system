@@ -4,10 +4,14 @@ import 'package:material_ui/material_ui.dart';
 
 import 'account.dart';
 import 'landscape.dart';
+import 'session.dart';
 import '../../dashboard.dart';
 
 class Welcome extends StatefulWidget {
-  const Welcome({super.key});
+  const Welcome({super.key, this.session});
+
+  /// Sesja Keycloaka. Bez niej ekran działa w trybie demonstracyjnym (formularz i konta testowe).
+  final AuthSession? session;
   @override
   State<Welcome> createState() => _WelcomeState();
 }
@@ -22,6 +26,56 @@ class _WelcomeState extends State<Welcome> {
   final password = TextEditingController();
   bool hidden = true;
   String? error;
+  bool busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.session != null) {
+      // Po odświeżeniu strony / ponownym uruchomieniu wracamy do zapisanej sesji.
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => runSession((s) => s.restore()),
+      );
+    }
+  }
+
+  Future<void> openDashboard(Account account) async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(builder: (_) => Dashboard(account, catalog)),
+    );
+    await widget.session?.logout();
+  }
+
+  Future<void> runSession(
+    Future<Account?> Function(AuthSession session) action,
+  ) async {
+    if (busy) return;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final account = await action(widget.session!);
+      if (!mounted) return;
+      setState(() => busy = false);
+      if (account != null) await openDashboard(account);
+    } on MissingRoleException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        busy = false;
+        error = e.toString();
+      });
+    } catch (e) {
+      debugPrint('Logowanie przez Keycloak nie powiodło się: $e');
+      if (!mounted) return;
+      setState(() {
+        busy = false;
+        error =
+            'Nie udało się połączyć z serwerem logowania. Spróbuj ponownie.';
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -78,6 +132,7 @@ class _WelcomeState extends State<Welcome> {
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
+    if (widget.session != null) return layout(keycloakPanel(primary));
     final form = Center(
       child: SingleChildScrollView(
         child: Container(
@@ -246,6 +301,90 @@ class _WelcomeState extends State<Welcome> {
         ),
       ),
     );
+    return layout(form);
+  }
+
+  Widget keycloakPanel(Color primary) => Center(
+    child: SingleChildScrollView(
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 450),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'HOTEL PANORAMA',
+              style: TextStyle(
+                color: primary,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 2,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Witaj',
+              style: TextStyle(
+                fontFamily: 'serif',
+                fontSize: 38,
+                color: primary,
+                height: 1.15,
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Logowanie i zakładanie konta odbywa się na bezpiecznej stronie hotelu.',
+              style: TextStyle(color: Color(0xff606c68), fontSize: 15),
+            ),
+            if (error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    error!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+              ),
+            const SizedBox(height: 28),
+            FilledButton(
+              onPressed: busy ? null : () => runSession((s) => s.login()),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(54),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              child: busy
+                  ? const SizedBox.square(
+                      dimension: 22,
+                      child: CircularProgressIndicator(strokeWidth: 2.5),
+                    )
+                  : const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text('Zaloguj się', style: TextStyle(fontSize: 16)),
+                        SizedBox(width: 12),
+                        Icon(Icons.arrow_forward, size: 20),
+                      ],
+                    ),
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: busy ? null : () => runSession((s) => s.register()),
+              child: const Text('Nie masz konta? Zarejestruj się'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget layout(Widget panel) {
+    final form = panel;
     return Scaffold(
       body: SafeArea(
         child: LayoutBuilder(

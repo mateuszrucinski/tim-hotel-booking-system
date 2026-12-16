@@ -6,7 +6,18 @@ enum Role {
   final List<String> sections;
 }
 
-class DemoAccount {
+/// Zalogowany użytkownik – z trybu demonstracyjnego albo z tokena Keycloaka.
+class Account {
+  const Account(this.name, this.email, this.role, {this.id});
+
+  /// Stałe ID użytkownika (claim `sub` z Keycloaka). W trybie demo brak.
+  final String? id;
+  final String name;
+  final String email;
+  final Role role;
+}
+
+class DemoAccount extends Account {
   static const anna = DemoAccount(
     'Anna Kowalska',
     'anna@example.com',
@@ -19,10 +30,7 @@ class DemoAccount {
     Role.admin,
   );
 
-  const DemoAccount(this.name, this.email, this.role);
-  final String name;
-  final String email;
-  final Role role;
+  const DemoAccount(super.name, super.email, super.role);
 }
 
 class DemoAuth {

@@ -108,11 +108,80 @@ cd hotel-booking-system-production
 
 Aplikacja wystartuje na `http://localhost:8080`. Konta testowe: `admin` / `123`, `guest` / `456`. Konsola H2 jest pod `/h2-console`.
 
+## Backend (`backend/`) i Keycloak
+
+Docelowy backend to Spring Boot 4.2 (Java 21) w `backend/`, bez UI. Działa jako **OAuth2 Resource Server**: nie ma ekranu logowania ani haseł, przyjmuje tylko żądania z nagłówkiem `Authorization: Bearer <access token>`, który wystawia Keycloak.
+
+### Jak działa logowanie
+
+1. Aplikacja Flutter otwiera stronę logowania Keycloaka (Authorization Code + PKCE, klient `hotel-frontend`). Rejestracja nowego konta też odbywa się na tej stronie.
+2. Po zalogowaniu Keycloak zwraca aplikacji **access token** (JWT) z rolami użytkownika w claimie `realm_access.roles`.
+3. Aplikacja dołącza token do każdego żądania do API.
+4. Backend sprawdza podpis tokena kluczem publicznym Keycloaka (JWKS), wystawcę (`iss`), odbiorcę (`aud = hotel-api`) i ważność. Potem `KeycloakRoleConverter` zamienia role realmu `GUEST` / `ADMIN` na `ROLE_GUEST` / `ROLE_ADMIN`, więc działają `hasRole('ADMIN')` i `@PreAuthorize`.
+5. Użytkownika identyfikuje claim `sub` (stałe ID z Keycloaka). Po nim wiążemy rezerwacje z gościem.
+
+Realm `hotel` jest w repo ([`keycloak/import/hotel-realm.json`](keycloak/import/hotel-realm.json)) i importuje się sam przy starcie kontenera. Zawiera role `GUEST` i `ADMIN` (nowe konta dostają `GUEST`), klientów `hotel-frontend` (aplikacja) i `hotel-dev` (tylko do testów z curl/Postmana) oraz konta z [client/KONTA.md](client/KONTA.md) (`anna@example.com`, `jan@example.com`, `admin@example.com`, hasło `demo123`).
+
+### Uruchomienie
+
+Całość w Dockerze (z głównego katalogu repo):
+
+```bash
+docker compose up --build
+```
+
+- Keycloak: `http://localhost:8180` (konsola admina: `admin` / `admin`)
+- API: `http://localhost:8080`
+
+Backend lokalnie (np. z IDE), z Keycloakiem z Dockera:
+
+```bash
+docker compose up keycloak
+cd backend
+./mvnw spring-boot:run
+```
+
+Testy backendu nie wymagają Keycloaka: `cd backend && ./mvnw test`.
+
+### Sprawdzenie z curl
+
+```bash
+TOKEN=$(curl -s -d client_id=hotel-dev -d grant_type=password \
+  -d username=admin@example.com -d password=demo123 \
+  http://localhost:8180/realms/hotel/protocol/openid-connect/token | jq -r .access_token)
+
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/me          # dane z tokena i role
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/admin/ping  # 200 dla ADMIN, 403 dla GUEST
+```
+
+Bez tokena API zwraca `401`, z tokenem bez wymaganej roli `403`.
+
+### Konfiguracja (zmienne środowiskowe backendu)
+
+| Zmienna | Domyślnie | Opis |
+|---|---|---|
+| `KEYCLOAK_ISSUER_URI` | `http://localhost:8180/realms/hotel` | Musi być równy claimowi `iss`, czyli publicznemu adresowi Keycloaka. |
+| `KEYCLOAK_JWK_SET_URI` | `<issuer>/protocol/openid-connect/certs` | Skąd pobrać klucze publiczne. W Dockerze adres wewnętrzny `http://keycloak:8080/...`. |
+| `KEYCLOAK_AUDIENCE` | `hotel-api` | Wymagany odbiorca tokena. |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:3000` | Adresy frontendu (lista po przecinku). |
+
+### Dane dla aplikacji Flutter
+
+| Parametr | Wartość |
+|---|---|
+| Issuer / discovery | lokalnie `http://localhost:8180/realms/hotel`, na serwerze `PUBLIC_URL/auth/realms/hotel` |
+| Client ID | `hotel-frontend` (publiczny, bez sekretu, PKCE `S256`) |
+| Redirect URI (web) | `<adres aplikacji>/redirect.html` (w realmie dozwolone `http://localhost:3000/*` i `PUBLIC_URL/*`) |
+| Redirect URI (mobile) | `pl.tim.hotel:/oauth2redirect` (schemat ustawiony w `client/android/app/build.gradle.kts`) |
+| Role | `realm_access.roles` w access tokenie: `GUEST` lub `ADMIN` |
+
+Logowanie we Flutterze obsługuje pakiet [`oidc`](https://pub.dev/packages/oidc) (`client/lib/features/auth/keycloak_session.dart`). Rejestracja to ta sama ścieżka z parametrem `prompt=create`, więc Keycloak od razu pokazuje formularz zakładania konta.
+
 ## Uruchomienie frontendu (Flutter)
 
 ### Wymagania
 
-- Zainstalowany [Flutter SDK](https://docs.flutter.dev/install) (wersja stable).
+- Zainstalowany [Flutter SDK](https://docs.flutter.dev/install) (wersja stable, z Dartem 3.14 lub nowszym – tego wymaga `pubspec.yaml`).
 - Przeglądarka internetowa.
 
 Poprawność instalacji Fluttera można sprawdzić za pomocą poleceń:
@@ -153,3 +222,25 @@ flutter run -d chrome --web-port=3000
 | `flutter devices` | Wyświetlenie dostępnych urządzeń |
 
 Do korzystania z funkcjonalności wymagających komunikacji z API konieczne jest również uruchomienie backendu Spring Boot na porcie 8080.
+
+### Logowanie przez Keycloak
+
+Domyślnie aplikacja działa w trybie demonstracyjnym (formularz i konta z [KONTA.md](client/KONTA.md), bez serwera). Logowanie przez Keycloak włącza się przy uruchomieniu:
+
+```bash
+docker compose up keycloak            # z katalogu głównego repo
+cd client
+flutter run -d chrome --web-port=3000 --dart-define=AUTH_MODE=keycloak
+```
+
+Port 3000 jest ważny: tylko taki adres powrotu jest dozwolony w realmie. Przyciski „Zaloguj się” i „Zarejestruj się” otwierają stronę Keycloaka w nowej karcie. Po zalogowaniu karta wraca na `redirect.html` i sama się zamyka. Sesja przetrwa odświeżenie strony, a „Wyloguj” kończy ją też w Keycloaku.
+
+| `--dart-define` | Domyślnie | Opis |
+|---|---|---|
+| `AUTH_MODE` | `demo` | `demo` albo `keycloak` |
+| `KEYCLOAK_ISSUER` | `http://localhost:8180/realms/hotel` | Adres realmu; może być ścieżką względną (wersja za nginx) |
+| `KEYCLOAK_CLIENT_ID` | `hotel-frontend` | Klient w Keycloaku |
+
+**Telefon (Android) z lokalnym Keycloakiem:** przekieruj port, żeby `localhost` w telefonie wskazywał na komputer (`adb reverse tcp:8180 tcp:8180`), i uruchom aplikację z `--dart-define=AUTH_MODE=keycloak`. Po zalogowaniu przeglądarka wraca do aplikacji przez `pl.tim.hotel:/oauth2redirect`. Z wdrożonym serwerem podaj `--dart-define=KEYCLOAK_ISSUER=https://<domena>/auth/realms/hotel`.
+
+Plik `client/web/redirect.html` pochodzi z pakietu `oidc` (`example/web/redirect.html`). Przy aktualizacji pakietu skopiuj go ponownie.

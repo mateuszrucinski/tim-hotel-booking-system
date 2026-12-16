@@ -11,7 +11,7 @@ import 'features/auth/account.dart';
 class Dashboard extends StatefulWidget {
   final RoomCatalog catalog;
   const Dashboard(this.account, this.catalog, {super.key});
-  final DemoAccount account;
+  final Account account;
   @override
   State<Dashboard> createState() => _DashboardState();
 }
