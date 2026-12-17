@@ -58,9 +58,12 @@ Przy wyszukiwaniu i ponownie przy zapisie sprawdzić, czy dla tego samego pokoju
 
 ## 4. Panel administratora
 
-- [x] **Pokoje** – lista, filtrowanie, dodawanie, edycja typu i ceny, usuwanie z potwierdzeniem. Obsłużyć odmowę usunięcia pokoju z bieżącymi lub przyszłymi rezerwacjami.
-- [ ] **Rezerwacje** – lista wszystkich pobytów, filtry po gościu, terminie i statusie, szczegóły oraz anulowanie. Uzgodnić możliwość dodawania i zmiany pobytu w imieniu gościa.
-- [ ] **Użytkownicy** – lista, wyszukiwanie po loginie i filtr roli. Ustalić, które operacje na kontach udostępni backend, a które pozostaną w Keycloaku. Na tej podstawie dodać dostępne akcje.
+- [x] **Pokoje** – lista, filtrowanie i usuwanie z potwierdzeniem. Obsłużyć odmowę usunięcia pokoju z bieżącymi lub przyszłymi rezerwacjami.
+- [x] **Dodawanie i edycja pokoju** – wspólny ekran z unikalnym numerem, typem, ceną za noc i opcjonalnym opisem. Przy edycji wczytać dane i zablokować zmianę numeru. Po zapisie odświeżyć listę i wyświetlić potwierdzenie. Przy anulowaniu zachować filtry.
+- [x] **Rezerwacje** – lista wszystkich pobytów, wyszukiwanie po e-mailu gościa, kodzie lub numerze pokoju, filtry po dniach pobytu i statusie, szczegóły oraz anulowanie po potwierdzeniu.
+- [ ] Uzgodnić możliwość dodawania i zmiany pobytu w imieniu gościa.
+- [x] **Użytkownicy** – lista kont demonstracyjnych i zarejestrowanych gości, wyszukiwanie po imieniu, nazwisku lub e-mailu, filtr roli i przejście do rezerwacji wybranego gościa.
+- [ ] Ustalić, które operacje na kontach udostępni backend, a które pozostaną w Keycloaku. Na tej podstawie dodać dostępne akcje.
 
 ## 5. Podłączanie backendu
 

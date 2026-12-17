@@ -71,7 +71,9 @@ class _WelcomeState extends State<Welcome> {
     });
     Navigator.push<void>(
       context,
-      MaterialPageRoute(builder: (_) => Dashboard(account, catalog)),
+      MaterialPageRoute(
+        builder: (_) => Dashboard(account, catalog, auth: auth),
+      ),
     );
   }
 

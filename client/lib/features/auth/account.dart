@@ -1,8 +1,9 @@
 enum Role {
-  guest(['Pokoje', 'Moje rezerwacje']),
-  admin(['Pokoje', 'Rezerwacje', 'Użytkownicy']);
+  guest('Gość', ['Pokoje', 'Moje rezerwacje']),
+  admin('Administrator', ['Pokoje', 'Rezerwacje', 'Użytkownicy']);
 
-  const Role(this.sections);
+  const Role(this.label, this.sections);
+  final String label;
   final List<String> sections;
 }
 
@@ -34,6 +35,24 @@ class DemoAuth {
     ])
       account.email: (account, 'demo123'),
   };
+
+  List<DemoAccount> searchUsers(
+    DemoAccount viewer, {
+    String query = '',
+    Role? role,
+  }) {
+    if (viewer.role != Role.admin || _accounts[viewer.email]?.$1 != viewer) {
+      return const [];
+    }
+    final text = query.trim().toLowerCase();
+    final users = _accounts.values.map((entry) => entry.$1);
+    return users.where((user) {
+        if (role != null && user.role != role) return false;
+        return user.email.contains(text) ||
+            user.name.toLowerCase().contains(text);
+      }).toList()
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  }
 
   DemoAccount? login(String email, String password) {
     final entry = _accounts[email.trim().toLowerCase()];

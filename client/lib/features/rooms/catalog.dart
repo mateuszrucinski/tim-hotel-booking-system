@@ -1,3 +1,5 @@
+import '../auth/account.dart';
+
 enum RoomType {
   single('Jednoosobowy'),
   doubleRoom('Dwuosobowy'),
@@ -108,6 +110,10 @@ class RoomCatalog {
     seed('jan', 201, 6, 9);
     return catalog;
   }
+
+  List<Reservation> forAdmin(DemoAccount account) =>
+      account.role == Role.admin ? List.unmodifiable(_reservations) : const [];
+
   List<Reservation> forGuest(String email) =>
       _reservations.where((r) => r.owner == email).toList()
         ..sort((a, b) => a.stay.start.compareTo(b.stay.start));
@@ -129,9 +135,17 @@ class RoomCatalog {
     return booking;
   }
 
-  bool cancel(String email, Reservation booking, DateTime today) {
-    if (booking.owner != email ||
-        !_reservations.contains(booking) ||
+  bool cancel(String email, Reservation booking, DateTime today) =>
+      booking.owner == email && _cancel(booking, today);
+
+  bool cancelAsAdmin(
+    DemoAccount account,
+    Reservation booking,
+    DateTime today,
+  ) => account.role == Role.admin && _cancel(booking, today);
+
+  bool _cancel(Reservation booking, DateTime today) {
+    if (!_reservations.contains(booking) ||
         booking.period(today) == Period.history) {
       return false;
     }

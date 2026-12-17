@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../rooms/catalog.dart';
+import 'room_form.dart';
 
 class AdminRooms extends StatefulWidget {
   const AdminRooms({super.key, required this.catalog});
@@ -12,10 +13,15 @@ class AdminRooms extends StatefulWidget {
 class _AdminRoomsState extends State<AdminRooms> {
   RoomType? type;
   String query = '';
-  Future<void> edit([Room? original]) async {
-    final room = await showDialog<Room>(
-      context: context,
-      builder: (_) => _RoomForm(widget.catalog, original),
+
+  Future<void> openRoomForm([Room? original]) async {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    final room = await Navigator.push<Room>(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            RoomFormScreen(catalog: widget.catalog, original: original),
+      ),
     );
     if (!mounted || room == null) return;
     final saved = widget.catalog.saveRoom(room, original: original);
@@ -27,6 +33,11 @@ class _AdminRoomsState extends State<AdminRooms> {
           search.clear();
         }
       });
+      final message = original == null
+          ? 'Dodano pokój ${room.number}.'
+          : 'Zapisano zmiany w pokoju ${room.number}.';
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Nie udało się zapisać pokoju.')),
@@ -115,7 +126,7 @@ class _AdminRoomsState extends State<AdminRooms> {
                   ),
                 ),
                 FilledButton.icon(
-                  onPressed: () => edit(),
+                  onPressed: openRoomForm,
                   icon: const Icon(Icons.add),
                   label: const Text('Dodaj pokój'),
                 ),
@@ -213,21 +224,22 @@ class _AdminRoomsState extends State<AdminRooms> {
                                 : 'Dziś zarezerwowany',
                             style: TextStyle(color: theme.colorScheme.primary),
                           ),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                tooltip: 'Edytuj pokój ${room.number}',
-                                onPressed: () => edit(room),
-                                icon: const Icon(Icons.edit_outlined),
-                              ),
-                              IconButton(
-                                tooltip: 'Usuń pokój ${room.number}',
-                                onPressed: () => remove(room),
-                                icon: const Icon(Icons.delete_outline),
-                                color: theme.colorScheme.error,
-                              ),
-                            ],
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.start,
+                        children: [
+                          IconButton(
+                            tooltip: 'Edytuj pokój ${room.number}',
+                            onPressed: () => openRoomForm(room),
+                            icon: const Icon(Icons.edit_outlined),
+                          ),
+                          IconButton(
+                            tooltip: 'Usuń pokój ${room.number}',
+                            onPressed: () => remove(room),
+                            icon: const Icon(Icons.delete_outline),
+                            color: theme.colorScheme.error,
                           ),
                         ],
                       ),
@@ -238,94 +250,6 @@ class _AdminRoomsState extends State<AdminRooms> {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _RoomForm extends StatefulWidget {
-  const _RoomForm(this.catalog, this.room);
-  final RoomCatalog catalog;
-  final Room? room;
-  @override
-  State<_RoomForm> createState() => _RoomFormState();
-}
-
-class _RoomFormState extends State<_RoomForm> {
-  final form = GlobalKey<FormState>();
-  late RoomType type = widget.room?.type ?? RoomType.single;
-  late int number, price;
-  String description = '';
-  String? positive(String? text) => (int.tryParse(text ?? '') ?? 0) > 0
-      ? null
-      : 'Podaj dodatnią liczbę całkowitą.';
-  @override
-  Widget build(BuildContext context) {
-    final room = widget.room;
-    return AlertDialog(
-      scrollable: true,
-      title: Text(room == null ? 'Nowy pokój' : 'Edycja pokoju ${room.number}'),
-      content: SizedBox(
-        width: 400,
-        child: Form(
-          key: form,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                initialValue: room?.number.toString(),
-                readOnly: room != null,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Numer pokoju'),
-                validator: (v) =>
-                    positive(v) ??
-                    (room == null && widget.catalog.hasNumber(int.parse(v!))
-                        ? 'Ten numer jest już zajęty.'
-                        : null),
-                onSaved: (v) => number = int.parse(v!),
-              ),
-              DropdownButtonFormField<RoomType>(
-                initialValue: type,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Typ pokoju'),
-                items: [
-                  for (final option in RoomType.values)
-                    DropdownMenuItem(value: option, child: Text(option.label)),
-                ],
-                onChanged: (v) => type = v!,
-              ),
-              TextFormField(
-                initialValue: room?.price.toString(),
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Cena za noc (zł)',
-                ),
-                validator: positive,
-                onSaved: (v) => price = int.parse(v!),
-              ),
-              TextFormField(
-                initialValue: room?.description,
-                decoration: const InputDecoration(labelText: 'Opis'),
-                maxLines: 2,
-                onSaved: (v) => description = v!.trim(),
-              ),
-            ],
-          ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Anuluj'),
-        ),
-        FilledButton(
-          onPressed: () {
-            if (!form.currentState!.validate()) return;
-            form.currentState!.save();
-            Navigator.pop(context, Room(number, type, price, description));
-          },
-          child: const Text('Zapisz'),
-        ),
-      ],
     );
   }
 }

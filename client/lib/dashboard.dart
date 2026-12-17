@@ -1,16 +1,18 @@
-import 'features/admin/rooms.dart';
-import 'features/rooms/catalog.dart';
-import 'features/reservations/my_reservations.dart';
-
 import 'package:material_ui/material_ui.dart';
 
-import 'features/rooms/search.dart';
-
+import 'features/admin/reservations.dart';
+import 'features/admin/rooms.dart';
+import 'features/admin/users.dart';
 import 'features/auth/account.dart';
+import 'features/reservations/my_reservations.dart';
+import 'features/rooms/catalog.dart';
+import 'features/rooms/search.dart';
 
 class Dashboard extends StatefulWidget {
   final RoomCatalog catalog;
-  const Dashboard(this.account, this.catalog, {super.key});
+  Dashboard(this.account, this.catalog, {super.key, DemoAuth? auth})
+    : auth = auth ?? DemoAuth();
+  final DemoAuth auth;
   final DemoAccount account;
   @override
   State<Dashboard> createState() => _DashboardState();
@@ -18,6 +20,43 @@ class Dashboard extends StatefulWidget {
 
 class _DashboardState extends State<Dashboard> {
   int index = 0;
+  DemoAccount? selectedGuest;
+
+  void select(int value, {DemoAccount? guest}) => setState(() {
+    index = value;
+    selectedGuest = guest;
+  });
+
+  void cancelReservation(Reservation booking) {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final account = widget.account;
+    final changed = account.role == Role.admin
+        ? widget.catalog.cancelAsAdmin(account, booking, today)
+        : widget.catalog.cancel(account.email, booking, today);
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          changed ? 'Rezerwacja anulowana.' : 'Nie można anulować rezerwacji.',
+        ),
+      ),
+    );
+  }
+
+  Widget adminSection() => switch (index) {
+    0 => AdminRooms(catalog: widget.catalog),
+    1 => AdminReservations(
+      bookings: widget.catalog.forAdmin(widget.account),
+      onCancel: cancelReservation,
+      initialGuest: selectedGuest?.email,
+    ),
+    _ => AdminUsers(
+      searchUsers: (query, role) =>
+          widget.auth.searchUsers(widget.account, query: query, role: role),
+      onShowReservations: (guest) => select(1, guest: guest),
+    ),
+  };
+
   @override
   Widget build(BuildContext context) {
     final sections = widget.account.role.sections;
@@ -27,7 +66,6 @@ class _DashboardState extends State<Dashboard> {
       Icons.people_outline,
     ];
     final wide = MediaQuery.sizeOf(context).width >= 800;
-    void select(int value) => setState(() => index = value);
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.account.name),
@@ -91,34 +129,11 @@ class _DashboardState extends State<Dashboard> {
                       MyReservations(
                         bookings: widget.catalog.forGuest(widget.account.email),
                         onSearch: () => select(0),
-                        onCancel: (booking) {
-                          final changed = widget.catalog.cancel(
-                            widget.account.email,
-                            booking,
-                            DateUtils.dateOnly(DateTime.now()),
-                          );
-                          setState(() {});
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                changed
-                                    ? 'Rezerwacja anulowana.'
-                                    : 'Nie można anulować rezerwacji.',
-                              ),
-                            ),
-                          );
-                        },
+                        onCancel: cancelReservation,
                       ),
                     ],
                   )
-                : index == 0
-                ? AdminRooms(catalog: widget.catalog)
-                : Center(
-                    child: Text(
-                      '${sections[index]}\nSekcja w przygotowaniu',
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
+                : adminSection(),
           ),
         ],
       ),
