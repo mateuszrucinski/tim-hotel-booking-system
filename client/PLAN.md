@@ -62,7 +62,7 @@ Przy wyszukiwaniu i ponownie przy zapisie sprawdzić, czy dla tego samego pokoju
 - [x] **Dodawanie i edycja pokoju** – wspólny ekran z unikalnym numerem, typem, ceną za noc i opisem wymaganym przez API (opcjonalnym w demo). Przy edycji wczytać dane i zablokować zmianę numeru. Po zapisie odświeżyć listę i wyświetlić potwierdzenie. Przy anulowaniu zachować filtry.
 - [x] **Kalendarz dostępności w edycji pokoju** – miesięczny widok z `GET /api/rooms/{number}/availability`, wyszarzenie zajętych nocy, zmiana miesiąca i odświeżanie bez utraty zmian. Sprawdzono w przeglądarce dla pokoju 102.
 - [x] **Rezerwacje** – lista wszystkich pobytów, wyszukiwanie po e-mailu gościa, kodzie lub numerze pokoju, filtry po dniach pobytu i statusie, szczegóły oraz anulowanie po potwierdzeniu.
-- [ ] Uzgodnić możliwość dodawania i zmiany pobytu w imieniu gościa.
+- [ ] Uzgodnić możliwość zmiany terminu istniejącej rezerwacji przez administratora.
 - [x] **Użytkownicy** – lista kont demonstracyjnych i zarejestrowanych gości, wyszukiwanie po imieniu, nazwisku lub e-mailu, filtr roli i przejście do rezerwacji wybranego gościa.
 - [x] Backend udostępnia odczyt profili, ról i stanu konta. Edycja, zmiana ról i blokowanie kont pozostają w Keycloaku.
 
