@@ -111,7 +111,7 @@ class RoomCatalog {
     return catalog;
   }
 
-  List<Reservation> forAdmin(DemoAccount account) =>
+  List<Reservation> forAdmin(Account account) =>
       account.role == Role.admin ? List.unmodifiable(_reservations) : const [];
 
   List<Reservation> forGuest(String email) =>
@@ -139,7 +139,7 @@ class RoomCatalog {
       booking.owner == email && _cancel(booking, today);
 
   bool cancelAsAdmin(
-    DemoAccount account,
+    Account account,
     Reservation booking,
     DateTime today,
   ) => account.role == Role.admin && _cancel(booking, today);

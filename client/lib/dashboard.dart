@@ -13,7 +13,7 @@ class Dashboard extends StatefulWidget {
   Dashboard(this.account, this.catalog, {super.key, DemoAuth? auth})
     : auth = auth ?? DemoAuth();
   final DemoAuth auth;
-  final DemoAccount account;
+  final Account account;
   @override
   State<Dashboard> createState() => _DashboardState();
 }

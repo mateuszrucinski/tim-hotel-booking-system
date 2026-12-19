@@ -108,11 +108,173 @@ cd hotel-booking-system-production
 
 Aplikacja wystartuje na `http://localhost:8080`. Konta testowe: `admin` / `123`, `guest` / `456`. Konsola H2 jest pod `/h2-console`.
 
+## Backend (`backend/`) i Keycloak
+
+Docelowy backend to Spring Boot 4.2 (Java 21) w `backend/`, bez UI. Działa jako **OAuth2 Resource Server**: nie ma ekranu logowania ani haseł, przyjmuje tylko żądania z nagłówkiem `Authorization: Bearer <access token>`, który wystawia Keycloak.
+
+### Jak działa logowanie
+
+1. Aplikacja Flutter otwiera stronę logowania Keycloaka (Authorization Code + PKCE, klient `hotel-frontend`). Rejestracja nowego konta też odbywa się na tej stronie.
+2. Po zalogowaniu Keycloak zwraca aplikacji **access token** (JWT) z rolami użytkownika w claimie `realm_access.roles`.
+3. Aplikacja dołącza token do każdego żądania do API.
+4. Backend sprawdza podpis tokena kluczem publicznym Keycloaka (JWKS), wystawcę (`iss`), odbiorcę (`aud = hotel-api`) i ważność. Potem `KeycloakRoleConverter` zamienia role realmu `GUEST` / `ADMIN` na `ROLE_GUEST` / `ROLE_ADMIN`, więc działają `hasRole('ADMIN')` i `@PreAuthorize`.
+5. Użytkownika identyfikuje claim `sub` (stałe ID z Keycloaka). Po nim wiążemy rezerwacje z gościem.
+
+Realm `hotel` jest w repo ([`keycloak/import/hotel-realm.json`](keycloak/import/hotel-realm.json)) i importuje się sam przy starcie kontenera. Zawiera role `GUEST` i `ADMIN` (nowe konta dostają `GUEST`), klientów `hotel-frontend` (aplikacja), `hotel-swagger` (przycisk *Authorize* w Swagger UI) i `hotel-dev` (tylko do testów z curl/Postmana) oraz konta z [client/KONTA.md](client/KONTA.md) (`anna@example.com`, `jan@example.com`, `admin@example.com`, hasło `demo123`). Konta mają w realmie stałe ID, żeby przykładowe rezerwacje w backendzie należały do Anny i Jana.
+
+Po zmianie pliku realmu Keycloak trzeba utworzyć od nowa (`docker compose up -d --force-recreate keycloak`), bo istniejącego realmu import nie nadpisuje.
+
+### Uruchomienie
+
+Całość w Dockerze (z głównego katalogu repo):
+
+```bash
+docker compose up --build
+```
+
+- Keycloak: `http://localhost:8180` (konsola admina: `admin` / `admin`)
+- API: `http://localhost:8080`
+- **Swagger UI: `http://localhost:8080/swagger-ui.html`** – opis wszystkich endpointów; *Authorize* loguje przez Keycloak, potem *Try it out* wywołuje API z tokenem.
+
+Backend lokalnie (np. z IDE), z Keycloakiem z Dockera:
+
+```bash
+docker compose up keycloak
+cd backend
+./mvnw spring-boot:run
+```
+
+Testy backendu nie wymagają Keycloaka: `cd backend && ./mvnw test`.
+
+### REST API
+
+Pełny opis (pola, przykłady, kody błędów) jest w Swagger UI i pod `/v3/api-docs` (OpenAPI 3). Skrót:
+
+| Metoda i adres | Kto | Co robi |
+|---|---|---|
+| `GET /api/me` | każdy zalogowany | dane z tokena i role |
+| `GET /api/rooms?checkIn=&checkOut=&type=&minPrice=&maxPrice=` | GUEST, ADMIN | pokoje; z terminem tylko wolne przez cały pobyt |
+| `GET /api/rooms/{number}` | GUEST, ADMIN | jeden pokój |
+| `GET /api/rooms/{number}/availability?from=&to=` | GUEST, ADMIN | zajęte terminy pokoju do kalendarza: `occupied` (pobyty) i `occupiedNights` (noce do wyszarzenia), okno `[from, to)` do 366 dni, bez danych gości |
+| `GET /api/reservations` | GUEST, ADMIN | moje rezerwacje |
+| `POST /api/reservations` | GUEST, ADMIN | rezerwacja `{roomNumber, checkIn, checkOut}` → `201` + `Location` |
+| `GET /api/reservations/{code}` | właściciel, ADMIN | jedna rezerwacja (cudza daje `404`) |
+| `POST /api/reservations/{code}/cancel` | właściciel, ADMIN | anulowanie przed zameldowaniem |
+| `POST /api/reservations/{code}/check-in` | właściciel, ADMIN | zameldowanie, od dnia przyjazdu do dnia przed wyjazdem |
+| `POST /api/reservations/{code}/check-out` | właściciel, ADMIN | wymeldowanie zameldowanego gościa |
+| `GET /api/admin/reservations?status=&roomNumber=` | ADMIN | wszystkie rezerwacje |
+| `POST /api/admin/rooms`, `PUT`/`DELETE /api/admin/rooms/{number}` | ADMIN | dodawanie, edycja, usuwanie pokoi |
+
+Stany rezerwacji: `ACTIVE → CHECKED_IN → CHECKED_OUT` albo `ACTIVE → CANCELLED`. Daty w formacie `RRRR-MM-DD`; `checkOut` to dzień wyjazdu, więc tego dnia pokój może zarezerwować kolejny gość. Cena (`pricePerNight`, `totalPrice`) w PLN; kwota rezerwacji nie zmienia się po zmianie cennika.
+
+**Błędy** mają zawsze ten sam format (`application/problem+json`), także `401` i `403`:
+
+```json
+{
+  "status": 409,
+  "title": "Konflikt",
+  "detail": "Pokój 201 jest już zajęty w wybranym terminie.",
+  "code": "ROOM_UNAVAILABLE",
+  "instance": "/api/reservations"
+}
+```
+
+`detail` można pokazać użytkownikowi, `code` służy do obsługi w kodzie aplikacji. Przy błędach walidacji (`code: VALIDATION_FAILED`) jest też `errors` z komunikatem dla każdego pola, np. `{"checkIn": "Podaj datę przyjazdu."}`.
+
+### Sprawdzenie z curl
+
+```bash
+TOKEN=$(curl -s -d client_id=hotel-dev -d grant_type=password \
+  -d username=anna@example.com -d password=demo123 \
+  http://localhost:8180/realms/hotel/protocol/openid-connect/token | jq -r .access_token)
+
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/me
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/reservations
+curl -H "Authorization: Bearer $TOKEN" "http://localhost:8080/api/rooms?checkIn=2027-03-01&checkOut=2027-03-04"
+curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"roomNumber": 201, "checkIn": "2027-03-01", "checkOut": "2027-03-04"}' \
+  http://localhost:8080/api/reservations
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/admin/reservations   # 403 – Anna nie jest adminem
+```
+
+Bez tokena API zwraca `401`, z tokenem bez wymaganej roli `403`.
+
+### Dane: pamięć dziś, baza danych później
+
+Pokoje i rezerwacje są na razie **w pamięci** – znikają po restarcie, a przy starcie backend wczytuje te same przykładowe dane co tryb demonstracyjny aplikacji Flutter. Logika (wolne terminy, kto co może, zmiany stanu) jest w serwisach `RoomService` i `ReservationService` i nie zależy od sposobu przechowywania. Serwisy korzystają tylko z interfejsów:
+
+- [`RoomRepository`](backend/src/main/java/pl/tim/hotel/room/RoomRepository.java) – pokoje,
+- [`ReservationRepository`](backend/src/main/java/pl/tim/hotel/reservation/ReservationRepository.java) – rezerwacje.
+
+Żeby przejść na PostgreSQL, wystarczy dopisać ich implementacje (encje JPA, repozytoria Spring Data, migracje Flyway) i ustawić `APP_STORAGE` na inną wartość niż `memory` – wtedy wersje w pamięci (`InMemory…Repository`) się wyłączą, a serwisy, kontrolery i testy API zostaną bez zmian. Przy bazie warto, żeby zapis rezerwacji był w transakcji z blokadą albo ograniczeniem w bazie, które nie dopuści dwóch nakładających się rezerwacji tego samego pokoju.
+
+### Konfiguracja (zmienne środowiskowe backendu)
+
+| Zmienna | Domyślnie | Opis |
+|---|---|---|
+| `KEYCLOAK_ISSUER_URI` | `http://localhost:8180/realms/hotel` | Musi być równy claimowi `iss`, czyli publicznemu adresowi Keycloaka. |
+| `KEYCLOAK_JWK_SET_URI` | `<issuer>/protocol/openid-connect/certs` | Skąd pobrać klucze publiczne. W Dockerze adres wewnętrzny `http://keycloak:8080/...`. |
+| `KEYCLOAK_AUDIENCE` | `hotel-api` | Wymagany odbiorca tokena. |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:3000` | Adresy frontendu (lista po przecinku). |
+| `APP_STORAGE` | `memory` | Gdzie są pokoje i rezerwacje; `memory` = w pamięci. |
+| `APP_DEMO_DATA` | `true` | Przykładowe pokoje i rezerwacje przy starcie. |
+| `API_DOCS_ENABLED` | `true` | Swagger UI i `/v3/api-docs` (na serwerze wyłączone). |
+
+Na serwerze te wartości ustawia `docker-compose.prod.yml` na podstawie `PUBLIC_URL` (patrz [Wdrożenie na serwer](#wdrożenie-na-serwer)).
+
+### Dane dla aplikacji Flutter
+
+| Parametr | Wartość |
+|---|---|
+| Issuer / discovery | lokalnie `http://localhost:8180/realms/hotel`, na serwerze `PUBLIC_URL/auth/realms/hotel` |
+| Client ID | `hotel-frontend` (publiczny, bez sekretu, PKCE `S256`) |
+| Redirect URI (web) | `<adres aplikacji>/redirect.html` (w realmie dozwolone `http://localhost:3000/*` i `PUBLIC_URL/*`) |
+| Redirect URI (mobile) | `pl.tim.hotel:/oauth2redirect` (schemat ustawiony w `client/android/app/build.gradle.kts`) |
+| Role | `realm_access.roles` w access tokenie: `GUEST` lub `ADMIN` |
+
+Logowanie we Flutterze obsługuje pakiet [`oidc`](https://pub.dev/packages/oidc) (`client/lib/features/auth/keycloak_session.dart`). Rejestracja to ta sama ścieżka z parametrem `prompt=create`, więc Keycloak od razu pokazuje formularz zakładania konta.
+
+## Wdrożenie na serwer
+
+`docker-compose.prod.yml` uruchamia cztery kontenery. Na zewnątrz wystawiony jest tylko nginx, a całość działa pod jednym adresem `PUBLIC_URL`:
+
+| Kontener | Rola |
+|---|---|
+| `web` (nginx) | HTTPS; serwuje Flutter Web (`/`), przekazuje `/api/` do backendu i `/auth/` do Keycloaka |
+| `backend` | Spring Boot (Resource Server) |
+| `keycloak` | Keycloak w trybie produkcyjnym (`start`), dane w PostgreSQL |
+| `postgres` | PostgreSQL 18 z bazami `keycloak` i `hotel` (ta druga czeka na JPA/Flyway w backendzie) |
+
+Jeden adres dla aplikacji, API i logowania oznacza brak CORS, jeden certyfikat i jeden obraz frontendu pod dowolną domeną (aplikacja liczy adres Keycloaka względem własnego adresu).
+
+1. Skopiuj `.env.example` do `.env`, ustaw `PUBLIC_URL` (np. `https://hotel.example.com`) i wygeneruj hasła.
+2. Umieść certyfikat TLS w `deploy/certs/fullchain.pem` i `deploy/certs/privkey.pem` (np. z Let's Encrypt / certbot; katalog jest w `.gitignore`).
+3. Uruchom:
+
+   ```bash
+   docker compose -f docker-compose.prod.yml up -d --build
+   ```
+
+- Aplikacja: `PUBLIC_URL`, konsola Keycloaka: `PUBLIC_URL/auth/admin` (konto z `KC_ADMIN_*`).
+- Realm importuje się tylko przy pierwszym starcie (pusta baza). Potem zmiany robi się w konsoli Keycloaka.
+- Przed prawdziwym udostępnieniem usuń konta demonstracyjne i wyłącz klienta `hotel-dev` (logowanie hasłem bez przeglądarki).
+
+**Lokalny test wersji produkcyjnej** – samopodpisany certyfikat i port 8443 (przeglądarka pokaże ostrzeżenie o certyfikacie):
+
+```bash
+mkdir -p deploy/certs
+openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj "/CN=localhost" \
+  -addext "subjectAltName=DNS:localhost" \
+  -keyout deploy/certs/privkey.pem -out deploy/certs/fullchain.pem
+```
+
+W `.env` ustaw `PUBLIC_URL=https://localhost:8443`, `HTTP_PORT=8081`, `HTTPS_PORT=8443`.
+
 ## Uruchomienie frontendu (Flutter)
 
 ### Wymagania
 
-- Zainstalowany [Flutter SDK](https://docs.flutter.dev/install) (wersja stable).
+- Zainstalowany [Flutter SDK](https://docs.flutter.dev/install) (wersja stable, z Dartem 3.14 lub nowszym – tego wymaga `pubspec.yaml`).
 - Przeglądarka internetowa.
 
 Poprawność instalacji Fluttera można sprawdzić za pomocą poleceń:
@@ -153,3 +315,25 @@ flutter run -d chrome --web-port=3000
 | `flutter devices` | Wyświetlenie dostępnych urządzeń |
 
 Do korzystania z funkcjonalności wymagających komunikacji z API konieczne jest również uruchomienie backendu Spring Boot na porcie 8080.
+
+### Logowanie przez Keycloak
+
+Domyślnie aplikacja działa w trybie demonstracyjnym (formularz i konta z [KONTA.md](client/KONTA.md), bez serwera). Logowanie przez Keycloak włącza się przy uruchomieniu:
+
+```bash
+docker compose up keycloak            # z katalogu głównego repo
+cd client
+flutter run -d chrome --web-port=3000 --dart-define=AUTH_MODE=keycloak
+```
+
+Port 3000 jest ważny: tylko taki adres powrotu jest dozwolony w realmie. Przyciski „Zaloguj się” i „Zarejestruj się” otwierają stronę Keycloaka w nowej karcie. Po zalogowaniu karta wraca na `redirect.html` i sama się zamyka. Sesja przetrwa odświeżenie strony, a „Wyloguj” kończy ją też w Keycloaku.
+
+| `--dart-define` | Domyślnie | Opis |
+|---|---|---|
+| `AUTH_MODE` | `demo` | `demo` albo `keycloak` |
+| `KEYCLOAK_ISSUER` | `http://localhost:8180/realms/hotel` | Adres realmu; może być ścieżką względną (wersja za nginx) |
+| `KEYCLOAK_CLIENT_ID` | `hotel-frontend` | Klient w Keycloaku |
+
+**Telefon (Android) z lokalnym Keycloakiem:** przekieruj port, żeby `localhost` w telefonie wskazywał na komputer (`adb reverse tcp:8180 tcp:8180`), i uruchom aplikację z `--dart-define=AUTH_MODE=keycloak`. Po zalogowaniu przeglądarka wraca do aplikacji przez `pl.tim.hotel:/oauth2redirect`. Z wdrożonym serwerem podaj `--dart-define=KEYCLOAK_ISSUER=https://<domena>/auth/realms/hotel`.
+
+Plik `client/web/redirect.html` pochodzi z pakietu `oidc` (`example/web/redirect.html`). Przy aktualizacji pakietu skopiuj go ponownie.

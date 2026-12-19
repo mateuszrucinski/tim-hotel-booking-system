@@ -1,0 +1,70 @@
+# Jeden publiczny adres (PUBLIC_URL) dla wszystkiego:
+#   /        -> aplikacja Flutter Web (pliki statyczne)
+#   /api/    -> backend Spring Boot (backend:8080)
+#   /auth/   -> Keycloak (keycloak:8080, KC_HTTP_RELATIVE_PATH=/auth)
+# HTTPS kończy się na nginx; do kontenerów w sieci dockera idzie zwykłe HTTP.
+# ${PUBLIC_URL} podstawia obraz nginx (envsubst) przy starcie kontenera.
+
+server {
+    listen 80;
+    server_name _;
+    return 301 ${PUBLIC_URL}$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name _;
+
+    ssl_certificate     /etc/nginx/certs/fullchain.pem;
+    ssl_certificate_key /etc/nginx/certs/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header X-Content-Type-Options "nosniff" always;
+
+    client_max_body_size 10m;
+
+    # Nagłówki dla aplikacji za proxy (Keycloak: KC_PROXY_HEADERS=xforwarded).
+    proxy_set_header Host              $host;
+    proxy_set_header X-Real-IP         $remote_addr;
+    proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Host  $host;
+    proxy_set_header X-Forwarded-Port  $server_port;
+
+    location /api/ {
+        proxy_pass http://backend:8080;
+        # WebSocket (powiadomienia o zmianach) – gotowe na przyszłość.
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade    $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+    }
+
+    location /auth/ {
+        proxy_pass http://keycloak:8080;
+        # Keycloak wysyła duże nagłówki (ciasteczka sesji).
+        proxy_buffer_size       128k;
+        proxy_buffers           4 256k;
+        proxy_busy_buffers_size 256k;
+    }
+
+    location / {
+        root /usr/share/nginx/html;
+        try_files $uri $uri/ /index.html;
+    }
+
+    # index.html i bootstrap Fluttera zawsze świeże, żeby nowa wersja aplikacji ładowała się od razu.
+    # Uwaga: add_header w location wyłącza dziedziczenie nagłówków z server, więc powtarzamy je tutaj.
+    location ~* ^/(index\.html|flutter_bootstrap\.js|flutter_service_worker\.js|redirect\.html)$ {
+        root /usr/share/nginx/html;
+        add_header Cache-Control "no-cache";
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options "nosniff" always;
+    }
+}
+
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}

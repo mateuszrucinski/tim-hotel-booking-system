@@ -1,17 +1,20 @@
-# hotel_booking_frontend
+# Hotel Panorama – aplikacja Flutter
 
-A new Flutter project.
+Uruchamianie, konfiguracja i logowanie przez Keycloak są opisane w [głównym README](../README.md#uruchomienie-frontendu-flutter), a zakres prac w [PLAN.md](PLAN.md). Konta testowe: [KONTA.md](KONTA.md).
 
-## Getting Started
+Wymagany Flutter z Dartem 3.14 lub nowszym (np. Flutter 3.50).
 
-This project is a starting point for a Flutter application.
+```bash
+flutter pub get
+flutter run -d chrome --web-port=3000                                  # tryb demonstracyjny
+flutter run -d chrome --web-port=3000 --dart-define=AUTH_MODE=keycloak # logowanie przez Keycloak
+flutter analyze
+flutter test
+```
 
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+| Plik | Rola |
+|---|---|
+| `lib/app/config.dart` | Konfiguracja z `--dart-define` (tryb logowania, adres Keycloaka) |
+| `lib/features/auth/session.dart` | Interfejs sesji i odczyt ról z tokena |
+| `lib/features/auth/keycloak_session.dart` | Logowanie przez Keycloak (pakiet `oidc`) |
+| `web/redirect.html` | Strona powrotu z Keycloaka na webie (z pakietu `oidc`, kopiować przy aktualizacji pakietu) |

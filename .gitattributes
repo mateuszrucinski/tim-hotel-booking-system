@@ -1,0 +1,5 @@
+# Pliki uruchamiane w kontenerach Linuksa muszą mieć końce linii LF (także po checkoutcie na Windows).
+*.sh        text eol=lf
+*.template  text eol=lf
+*.conf      text eol=lf
+Dockerfile  text eol=lf

@@ -1,0 +1,164 @@
+{
+  "realm": "hotel",
+  "displayName": "Hotel Panorama",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": true,
+  "registrationEmailAsUsername": true,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "verifyEmail": false,
+  "rememberMe": true,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "internationalizationEnabled": true,
+  "supportedLocales": ["pl", "en"],
+  "defaultLocale": "pl",
+  "roles": {
+    "realm": [
+      { "name": "GUEST", "description": "Gość hotelu: przegląda pokoje, rezerwuje, robi check-in/check-out i anuluje swoje rezerwacje." },
+      { "name": "ADMIN", "description": "Administrator: zarządza pokojami, użytkownikami i wszystkimi rezerwacjami." },
+      { "name": "offline_access", "description": "Dostęp offline (refresh token offline)." },
+      { "name": "uma_authorization", "description": "Autoryzacja UMA." },
+      {
+        "name": "default-roles-hotel",
+        "description": "Role nadawane każdemu nowemu kontu, także założonemu przez rejestrację.",
+        "composite": true,
+        "composites": {
+          "realm": ["GUEST", "offline_access", "uma_authorization"],
+          "client": { "account": ["view-profile", "manage-account"] }
+        }
+      }
+    ]
+  },
+  "defaultRole": { "name": "default-roles-hotel" },
+  "clients": [
+    {
+      "clientId": "hotel-frontend",
+      "name": "Aplikacja Flutter (web i mobile)",
+      "description": "Klient publiczny: logowanie przez przeglądarkę (Authorization Code + PKCE), bez sekretu.",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://localhost:3000/*", "${HOTEL_PUBLIC_URL:http://localhost:3000}/*", "pl.tim.hotel:/oauth2redirect"],
+      "webOrigins": ["http://localhost:3000", "${HOTEL_PUBLIC_URL:http://localhost:3000}"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:3000/*##${HOTEL_PUBLIC_URL:http://localhost:3000}/*##pl.tim.hotel:/oauth2redirect"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience hotel-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "hotel-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "hotel-dev",
+      "name": "Testy z curl/Postmana (tylko dev)",
+      "description": "Pozwala pobrać token loginem i hasłem (password grant), żeby testować API bez frontendu. Nie używać w aplikacji ani na produkcji.",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "protocolMappers": [
+        {
+          "name": "audience hotel-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "hotel-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "hotel-swagger",
+      "name": "Swagger UI backendu (tylko dev)",
+      "description": "Przycisk Authorize w http://localhost:8080/swagger-ui.html – logowanie Authorization Code + PKCE, jak w aplikacji.",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://localhost:8080/swagger-ui/oauth2-redirect.html"],
+      "webOrigins": ["http://localhost:8080"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience hotel-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "hotel-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "username": "anna@example.com",
+      "email": "anna@example.com",
+      "firstName": "Anna",
+      "lastName": "Kowalska",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "demo123", "temporary": false }],
+      "realmRoles": ["default-roles-hotel"]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000002",
+      "username": "jan@example.com",
+      "email": "jan@example.com",
+      "firstName": "Jan",
+      "lastName": "Nowak",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "demo123", "temporary": false }],
+      "realmRoles": ["default-roles-hotel"]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000003",
+      "username": "admin@example.com",
+      "email": "admin@example.com",
+      "firstName": "Maria",
+      "lastName": "Zielińska",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "demo123", "temporary": false }],
+      "realmRoles": ["ADMIN", "offline_access", "uma_authorization"],
+      "clientRoles": { "account": ["view-profile", "manage-account"] }
+    }
+  ]
+}
