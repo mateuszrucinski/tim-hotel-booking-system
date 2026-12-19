@@ -14,7 +14,7 @@ flutter analyze
 flutter test
 ```
 
-W trybie `demo` aplikacja działa bez serwera. W trybie `keycloak` oba panele gościa i zakładka „Pokoje” administratora korzystają z REST API. Dla `flutter run` domyślny adres to `http://localhost:8080/api/`. Można go zmienić przez `--dart-define=API_BASE_URL=https://hotel.example.com/api/`. W Dockerze przeglądarka używa `/api/` przez nginx. Zakładki administratora „Rezerwacje” i „Użytkownicy” pozostają demonstracyjne.
+W trybie `demo` aplikacja działa bez serwera. W trybie `keycloak` oba panele gościa i wszystkie zakładki administratora korzystają z REST API. Dla `flutter run` domyślny adres to `http://localhost:8080/api/`. Można go zmienić przez `--dart-define=API_BASE_URL=https://hotel.example.com/api/`. W Dockerze przeglądarka używa `/api/` przez nginx.
 
 ### Sprawdzenie paneli gościa
 
@@ -31,12 +31,26 @@ Zaloguj się jako administrator i otwórz „Pokoje”. Lista obejmuje wszystkie
 
 Po zapisaniu zmian odśwież „Pokoje” na koncie gościa, żeby sprawdzić nową ofertę. Usunięcie pokoju z aktywną rezerwacją lub trwającym pobytem jest zablokowane.
 
+### Rezerwacje administratora
+
+W zakładce „Rezerwacje” administrator widzi pobyty wszystkich gości. Możesz wyszukać gościa po imieniu, nazwisku lub e-mailu, wpisać kod rezerwacji albo numer pokoju i zawęzić wyniki według statusu oraz dni pobytu. Rozwiń kartę, żeby zobaczyć szczegóły i dostępne operacje. Kwota pochodzi z chwili rezerwacji.
+
+Przed zameldowaniem można anulować rezerwację. Zameldowanie jest dostępne od dnia przyjazdu do dnia poprzedzającego wyjazd. Po zameldowaniu można wymeldować gościa, także przed planowanym końcem pobytu. Każda operacja wymaga potwierdzenia. Panel ponownie pobiera listę po operacji i zachowuje filtry. Zmiany z innej sesji sprawdzisz przyciskiem „Odśwież rezerwacje”.
+
+### Użytkownicy
+
+W zakładce „Użytkownicy” administrator widzi konta gości i administratorów z Keycloaka, w tym osoby bez rezerwacji. Wpisz imię, nazwisko lub e-mail i opcjonalnie wybierz rolę. „Odśwież użytkowników” pobiera aktualną listę z zachowaniem filtrów. Wyłączone konta mają oznaczenie na karcie.
+
+„Zobacz rezerwacje” wyszukuje pobyty gościa po stałym ID, również po zmianie e-maila. Edytuj pole wyszukiwania lub wyczyść filtry, żeby przeglądać inne rezerwacje. Zmiany kont i ról wykonuje się w Keycloaku.
+
 | Plik | Rola |
 |---|---|
 | `lib/app/config.dart` | Konfiguracja z `--dart-define` (tryb logowania, adres Keycloaka) |
 | `lib/data/hotel_api.dart` | Wspólna obsługa żądań HTTP, tokenów i błędów |
+| `lib/data/admin_users_repository.dart` | Lista kont z API administratora lub lokalnego katalogu demo |
 | `lib/data/admin_rooms_repository.dart` | Lista, dostępność i zarządzanie pokojami |
-| `lib/data/api_guest_repository.dart` | Zapytania do API pokoi i rezerwacji gościa |
+| `lib/data/api_guest_repository.dart` | Wyszukiwanie i rezerwowanie pokoi przez gościa |
+| `lib/data/reservations_repository.dart` | Listy rezerwacji gościa i administratora oraz zmiany statusu pobytu |
 | `lib/features/auth/session.dart` | Interfejs sesji i odczyt ról z tokena |
 | `lib/features/auth/keycloak_session.dart` | Logowanie przez Keycloak (pakiet `oidc`) |
 | `web/redirect.html` | Strona powrotu z Keycloaka na webie (z pakietu `oidc`, kopiować przy aktualizacji pakietu) |

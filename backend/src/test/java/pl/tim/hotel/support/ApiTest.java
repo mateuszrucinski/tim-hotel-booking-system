@@ -10,6 +10,7 @@ import pl.tim.hotel.reservation.InMemoryReservationRepository;
 import pl.tim.hotel.reservation.ReservationService;
 import pl.tim.hotel.room.InMemoryRoomRepository;
 import pl.tim.hotel.room.RoomService;
+import pl.tim.hotel.user.KeycloakDirectory;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -25,7 +26,7 @@ import java.time.Clock;
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 @WebMvcTest(properties = "app.cors.allowed-origins=http://localhost:3000")
-@Import({SecurityConfig.class, SecurityProblemHandler.class, RoomService.class, ReservationService.class,
+@Import({KeycloakDirectory.class, SecurityConfig.class, SecurityProblemHandler.class, RoomService.class, ReservationService.class,
         InMemoryRoomRepository.class, InMemoryReservationRepository.class, ApiTest.FixedClock.class})
 public @interface ApiTest {
 

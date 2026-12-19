@@ -9,7 +9,14 @@ enum Role {
 
 /// Zalogowany użytkownik – z trybu demonstracyjnego albo z tokena Keycloaka.
 class Account {
-  const Account(this.name, this.email, this.role, {this.id});
+  const Account(
+    this.name,
+    this.email,
+    this.role, {
+    this.id,
+    this.enabled = true,
+  });
+  final bool enabled;
 
   /// Stałe ID użytkownika (claim `sub` z Keycloaka). W trybie demo brak.
   final String? id;
@@ -52,14 +59,11 @@ class DemoAuth {
     if (viewer.role != Role.admin || _accounts[viewer.email]?.$1 != viewer) {
       return const [];
     }
-    final text = query.trim().toLowerCase();
-    final users = _accounts.values.map((entry) => entry.$1);
-    return users.where((user) {
-        if (role != null && user.role != role) return false;
-        return user.email.contains(text) ||
-            user.name.toLowerCase().contains(text);
-      }).toList()
-      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    return filterUsers(
+      _accounts.values.map((entry) => entry.$1),
+      query: query,
+      role: role,
+    );
   }
 
   DemoAccount? login(String email, String password) {
@@ -76,4 +80,18 @@ class DemoAuth {
     );
     return true;
   }
+}
+
+List<T> filterUsers<T extends Account>(
+  Iterable<T> users, {
+  String query = '',
+  Role? role,
+}) {
+  final text = query.trim().toLowerCase();
+  return users.where((user) {
+      if (role != null && user.role != role) return false;
+      return user.email.toLowerCase().contains(text) ||
+          user.name.toLowerCase().contains(text);
+    }).toList()
+    ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 }

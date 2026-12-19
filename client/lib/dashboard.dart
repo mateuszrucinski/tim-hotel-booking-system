@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'data/admin_rooms_repository.dart';
+import 'data/admin_users_repository.dart';
 import 'data/guest_repository.dart';
 import 'data/hotel_api.dart';
+import 'data/reservations_repository.dart';
 import 'features/admin/reservations.dart';
 import 'features/admin/rooms.dart';
 import 'features/admin/users.dart';
@@ -21,10 +23,14 @@ class Dashboard extends StatefulWidget {
     DemoAuth? auth,
     this.guest,
     this.adminRooms,
+    this.adminReservations,
+    this.adminUsers,
   }) : auth = auth ?? DemoAuth();
   final DemoAuth auth;
   final GuestRepository? guest;
   final AdminRoomsRepository? adminRooms;
+  final ReservationsRepository? adminReservations;
+  final AdminUsersRepository? adminUsers;
   final Account account;
   @override
   State<Dashboard> createState() => _DashboardState();
@@ -32,17 +38,23 @@ class Dashboard extends StatefulWidget {
 
 class _DashboardState extends State<Dashboard> {
   int index = 0;
-  DemoAccount? selectedGuest;
+  Account? selectedGuest;
 
   late final guest =
       widget.guest ?? DemoGuestRepository(widget.catalog, widget.account.email);
   late final adminRooms =
       widget.adminRooms ?? DemoAdminRoomsRepository(widget.catalog);
+  late final adminReservations =
+      widget.adminReservations ??
+      DemoAdminReservationsRepository(widget.catalog, widget.account);
+  late final adminUsers =
+      widget.adminUsers ??
+      DemoAdminUsersRepository(widget.auth, widget.account);
   Future<List<Reservation>>? bookings;
   int searchVersion = 0;
   bool saving = false;
 
-  void select(int value, {DemoAccount? guest}) => setState(() {
+  void select(int value, {Account? guest}) => setState(() {
     index = value;
     selectedGuest = guest;
     if (widget.account.role == Role.guest) {
@@ -125,29 +137,14 @@ class _DashboardState extends State<Dashboard> {
     ],
   );
 
-  void cancelReservation(Reservation booking) {
-    final today = DateUtils.dateOnly(DateTime.now());
-    final changed = widget.catalog.cancelAsAdmin(
-      widget.account,
-      booking,
-      today,
-    );
-    setState(() {});
-    message(
-      changed ? 'Rezerwacja anulowana.' : 'Nie można anulować rezerwacji.',
-    );
-  }
-
   Widget adminSection() => switch (index) {
     0 => AdminRooms(repository: adminRooms),
     1 => AdminReservations(
-      bookings: widget.catalog.forAdmin(widget.account),
-      onCancel: cancelReservation,
-      initialGuest: selectedGuest?.email,
+      repository: adminReservations,
+      initialGuest: selectedGuest,
     ),
     _ => AdminUsers(
-      searchUsers: (query, role) =>
-          widget.auth.searchUsers(widget.account, query: query, role: role),
+      repository: adminUsers,
       onShowReservations: (guest) => select(1, guest: guest),
     ),
   };

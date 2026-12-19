@@ -3,8 +3,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/config.dart';
 import '../../data/admin_rooms_repository.dart';
+import '../../data/admin_users_repository.dart';
 import '../../data/api_guest_repository.dart';
 import '../../data/hotel_api.dart';
+import '../../data/reservations_repository.dart';
 import '../rooms/catalog.dart';
 import 'account.dart';
 import 'landscape.dart';
@@ -53,14 +55,26 @@ class _WelcomeState extends State<Welcome> {
       final guest = account.role == Role.guest
           ? ApiGuestRepository(base, client, session.accessToken)
           : null;
-      final adminRooms = account.role == Role.admin
-          ? ApiAdminRoomsRepository(HotelApi(base, client, session.accessToken))
+      final adminApi = account.role == Role.admin
+          ? HotelApi(base, client, session.accessToken)
           : null;
       await Navigator.push<void>(
         context,
         MaterialPageRoute(
-          builder: (_) =>
-              Dashboard(account, catalog, guest: guest, adminRooms: adminRooms),
+          builder: (_) => Dashboard(
+            account,
+            catalog,
+            guest: guest,
+            adminRooms: adminApi == null
+                ? null
+                : ApiAdminRoomsRepository(adminApi),
+            adminUsers: adminApi == null
+                ? null
+                : ApiAdminUsersRepository(adminApi),
+            adminReservations: adminApi == null
+                ? null
+                : ApiReservationsRepository.admin(adminApi),
+          ),
         ),
       );
     } finally {

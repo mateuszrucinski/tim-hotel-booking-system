@@ -122,7 +122,11 @@ Docelowy backend to Spring Boot 4.2 (Java 21) w `backend/`, bez UI. Działa jako
 
 Realm `hotel` jest w repo ([`keycloak/import/hotel-realm.json`](keycloak/import/hotel-realm.json)) i importuje się sam przy starcie kontenera. Zawiera role `GUEST` i `ADMIN` (nowe konta dostają `GUEST`), klientów `hotel-frontend` (aplikacja), `hotel-swagger` (przycisk *Authorize* w Swagger UI) i `hotel-dev` (tylko do testów z curl/Postmana) oraz konta z [client/KONTA.md](client/KONTA.md) (`anna@example.com`, `jan@example.com`, `admin@example.com`, hasło `demo123`). Konta mają w realmie stałe ID, żeby przykładowe rezerwacje w backendzie należały do Anny i Jana.
 
-Po zmianie pliku realmu Keycloak trzeba utworzyć od nowa (`docker compose up -d --force-recreate keycloak`), bo istniejącego realmu import nie nadpisuje.
+Do odczytu kont backend używa klienta `hotel-directory` z kontem serwisowym. Frontend przekazuje do backendu token zalogowanego administratora. Sekret klienta jest dostępny wyłącznie po stronie serwera. Zarządzanie rolami, hasłami i blokowaniem kont pozostaje w konsoli Keycloaka.
+
+**Istniejący realm** nie zostanie nadpisany przy imporcie. Aby zachować konta, dodaj w realmie `hotel` poufnego klienta OpenID Connect `hotel-directory` z włączonym kontem serwisowym i wyłączonymi przepływami logowania użytkownika. Dodaj opcjonalny zakres klienta `kc-admin-api`, przypisz kontu serwisowemu rolę klienta `realm-management` o nazwie `view-users` i ustaw w backendzie `HOTEL_DIRECTORY_SECRET` zgodny z sekretem klienta. Przy zmianie sekretu zaktualizuj oba miejsca.
+
+**Uwaga na dane lokalne.** Odtworzenie kontenera Keycloaka w lokalnym Compose usuwa konta dodane po imporcie. Restart backendu usuwa zmiany pokoi i rezerwacji. Po zmianach konfiguracji `docker compose up --build` może odtworzyć oba kontenery.
 
 ### Uruchomienie
 
@@ -137,7 +141,7 @@ docker compose up --build
 - API: `http://localhost:8080`
 - **Swagger UI: `http://localhost:8080/swagger-ui.html`** – opis wszystkich endpointów; *Authorize* loguje przez Keycloak, potem *Try it out* wywołuje API z tokenem.
 
-Kontener `web` czeka na gotowość Keycloaka. Nginx serwuje aplikację przez HTTP i przekazuje żądania `/api/` do backendu. Logowanie i rejestracja działają przez Keycloak. Oba panele gościa oraz zakładka „Pokoje” administratora korzystają z REST API. Zakładki administratora „Rezerwacje” i „Użytkownicy” nadal wyświetlają dane demonstracyjne.
+Kontener `web` czeka na gotowość Keycloaka. Nginx serwuje aplikację przez HTTP i przekazuje żądania `/api/` do backendu. Logowanie i rejestracja działają przez Keycloak. Oba panele gościa oraz wszystkie trzy zakładki administratora korzystają z REST API.
 
 Jeśli port 3000 zajmuje lokalny Flutter, uruchom `WEB_PORT=3001 docker compose up --build` i otwórz [http://localhost:3001](http://localhost:3001). Możesz też zapisać `WEB_PORT=3001` w pliku `.env`. Wybierz port przed pierwszym uruchomieniem. Zmiana portu powoduje odtworzenie lokalnego kontenera Keycloaka i utratę kont dodanych po imporcie.
 
@@ -169,6 +173,7 @@ Pełny opis (pola, przykłady, kody błędów) jest w Swagger UI i pod `/v3/api-
 | `POST /api/reservations/{code}/cancel` | właściciel, ADMIN | anulowanie przed zameldowaniem |
 | `POST /api/reservations/{code}/check-in` | właściciel, ADMIN | zameldowanie, od dnia przyjazdu do dnia przed wyjazdem |
 | `POST /api/reservations/{code}/check-out` | właściciel, ADMIN | wymeldowanie zameldowanego gościa |
+| `GET /api/admin/users` | ADMIN | konta hotelowe z Keycloaka, również bez rezerwacji (ID, nazwa, e-mail, rola, aktywność konta) |
 | `GET /api/admin/reservations?status=&roomNumber=` | ADMIN | wszystkie rezerwacje |
 | `POST /api/admin/rooms`, `PUT`/`DELETE /api/admin/rooms/{number}` | ADMIN | dodawanie, edycja, usuwanie pokoi |
 
@@ -221,6 +226,8 @@ Pokoje i rezerwacje są na razie **w pamięci** – znikają po restarcie, a prz
 |---|---|---|
 | `KEYCLOAK_ISSUER_URI` | `http://localhost:8180/realms/hotel` | Musi być równy claimowi `iss`, czyli publicznemu adresowi Keycloaka. |
 | `KEYCLOAK_JWK_SET_URI` | `<issuer>/protocol/openid-connect/certs` | Skąd pobrać klucze publiczne. W Dockerze adres wewnętrzny `http://keycloak:8080/...`. |
+| `KEYCLOAK_BASE_URL` | `http://localhost:8180` | Adres Keycloaka dla backendu, w Compose `http://keycloak:8080` (na serwerze z dopiskiem `/auth`). |
+| `HOTEL_DIRECTORY_SECRET` | `local-demo-directory` lokalnie | Wspólny sekret klienta `hotel-directory` i backendu. Na serwerze ustaw własną wartość w `.env` przed importem realmu. |
 | `KEYCLOAK_AUDIENCE` | `hotel-api` | Wymagany odbiorca tokena. |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:3000` | Adresy frontendu (lista po przecinku). |
 | `APP_STORAGE` | `memory` | Gdzie są pokoje i rezerwacje; `memory` = w pamięci. |
@@ -337,7 +344,7 @@ Keycloak dopuszcza powrót na `http://localhost:3000` oraz na adres ustawiony pr
 
 | `--dart-define` | Domyślnie | Opis |
 |---|---|---|
-| `AUTH_MODE` | `demo` | Lokalne demo albo `keycloak` z REST API dla gościa i zarządzania pokojami |
+| `AUTH_MODE` | `demo` | Lokalne demo albo `keycloak` z REST API dla gościa oraz zarządzania pokojami i rezerwacjami |
 | `API_BASE_URL` | `http://localhost:8080/api/` | Adres API wraz z `/api/`. Obraz Docker używa ścieżki `/api/` względem adresu strony. |
 | `KEYCLOAK_ISSUER` | `http://localhost:8180/realms/hotel` | Adres realmu; może być ścieżką względną (wersja za nginx) |
 | `KEYCLOAK_CLIENT_ID` | `hotel-frontend` | Klient w Keycloaku |

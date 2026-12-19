@@ -63,7 +63,7 @@ Przy wyszukiwaniu i ponownie przy zapisie sprawdzić, czy dla tego samego pokoju
 - [x] **Rezerwacje** – lista wszystkich pobytów, wyszukiwanie po e-mailu gościa, kodzie lub numerze pokoju, filtry po dniach pobytu i statusie, szczegóły oraz anulowanie po potwierdzeniu.
 - [ ] Uzgodnić możliwość dodawania i zmiany pobytu w imieniu gościa.
 - [x] **Użytkownicy** – lista kont demonstracyjnych i zarejestrowanych gości, wyszukiwanie po imieniu, nazwisku lub e-mailu, filtr roli i przejście do rezerwacji wybranego gościa.
-- [ ] Ustalić, które operacje na kontach udostępni backend, a które pozostaną w Keycloaku. Na tej podstawie dodać dostępne akcje.
+- [x] Backend udostępnia odczyt profili, ról i stanu konta. Edycja, zmiana ról i blokowanie kont pozostają w Keycloaku.
 
 ## 5. Podłączanie backendu
 
@@ -81,7 +81,9 @@ Ustalenia można prowadzić równolegle z pierwszym demo. Podłączać kolejne f
 - [x] **Flutter Web w lokalnym Docker Compose** – nginx serwuje aplikację na porcie `WEB_PORT` (domyślnie 3000) i przekazuje `/api/` do backendu. Na porcie 3001 sprawdzono logowanie przez Keycloak, powrót do panelu gościa i otwarcie formularza rejestracji.
 - [x] **REST API gościa** – w trybie `keycloak` podłączyć wyszukiwanie pokoi, listę własnych rezerwacji, rezerwowanie, anulowanie, zameldowanie i wymeldowanie. Obsłużyć `API_BASE_URL` i błędy bez przełączania na dane demonstracyjne. Sprawdzone w przeglądarce z Keycloakiem i backendem.
 - [x] **REST API pokoi administratora** – pobrać pełną listę oraz dostępność na dziś. Podłączyć dodawanie, edycję i usuwanie. Sprawdzono w przeglądarce zmianę ceny widoczną u gościa oraz odmowę usunięcia pokoju z aktywną rezerwacją.
-- [ ] Podłączyć rezerwacje i użytkowników administratora oraz skonfigurować adres WebSocket i źródło zdarzeń.
+- [x] **REST API rezerwacji administratora** – lista wszystkich pobytów, wyszukiwanie i filtrowanie, anulowanie, zameldowanie i wymeldowanie po potwierdzeniu. W dwóch sesjach przeglądarki sprawdzono, że po ponownym pobraniu danych gość widzi statusy zmienione przez administratora.
+- [x] **REST API użytkowników** – lista kont z Keycloaka, wyszukiwanie i filtr roli, odświeżanie i przejście do rezerwacji po ID gościa. Sprawdzono dostęp administratora i odmowę dostępu dla gościa oraz bez tokena.
+- [ ] Skonfigurować adres WebSocket i źródło zdarzeń.
 - [ ] Obsłużyć błędy walidacji, brak sesji, brak uprawnień, brak zasobu, konflikt i utratę połączenia. Sprawdzić dostęp z przeglądarki na porcie 3000 oraz z urządzenia mobilnego.
 - [x] Zaktualizować [README klienta](README.md) o uruchamianie obu trybów, konfigurację i scenariusze demonstracyjne.
 

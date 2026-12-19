@@ -1,16 +1,15 @@
 import '../features/rooms/catalog.dart';
 import 'hotel_api.dart';
+import 'reservations_repository.dart';
 
-abstract interface class GuestRepository {
+abstract interface class GuestRepository implements ReservationsRepository {
   Future<List<Room>> search(
     Stay stay, {
     RoomType? type,
     required int min,
     int? max,
   });
-  Future<List<Reservation>> bookings();
   Future<Reservation> reserve(Room room, Stay stay);
-  Future<Reservation> change(Reservation booking, BookingAction action);
 }
 
 class DemoGuestRepository implements GuestRepository {

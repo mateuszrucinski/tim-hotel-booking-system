@@ -53,6 +53,7 @@ enum BookingAction { cancel, checkIn, checkOut }
 
 class Reservation {
   final String code, owner;
+  final String? guestName, guestId;
   final Room room;
   final Stay stay;
   final num totalPrice;
@@ -62,6 +63,8 @@ class Reservation {
     this.owner,
     this.room,
     this.stay, {
+    this.guestName,
+    this.guestId,
     this._status = BookingStatus.active,
     num? totalPrice,
   }) : totalPrice = totalPrice ?? room.total(stay);
@@ -192,8 +195,17 @@ class RoomCatalog {
     return true;
   }
 
+  bool changeAsAdmin(
+    Account account,
+    Reservation booking,
+    BookingAction action,
+    DateTime today,
+  ) =>
+      account.role == Role.admin &&
+      change(booking.owner, booking, action, today);
+
   bool cancelAsAdmin(Account account, Reservation booking, DateTime today) =>
-      account.role == Role.admin && cancel(booking.owner, booking, today);
+      changeAsAdmin(account, booking, BookingAction.cancel, today);
 
   List<Room> search(Stay stay, {RoomType? type, required int min, int? max}) =>
       rooms
