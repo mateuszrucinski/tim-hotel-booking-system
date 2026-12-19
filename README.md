@@ -120,7 +120,7 @@ Docelowy backend to Spring Boot 4.2 (Java 21) w `backend/`, bez UI. Działa jako
 4. Backend sprawdza podpis tokena kluczem publicznym Keycloaka (JWKS), wystawcę (`iss`), odbiorcę (`aud = hotel-api`) i ważność. Potem `KeycloakRoleConverter` zamienia role realmu `GUEST` / `ADMIN` na `ROLE_GUEST` / `ROLE_ADMIN`, więc działają `hasRole('ADMIN')` i `@PreAuthorize`.
 5. Użytkownika identyfikuje claim `sub` (stałe ID z Keycloaka). Po nim wiążemy rezerwacje z gościem.
 
-Realm `hotel` jest w repo ([`keycloak/import/hotel-realm.json`](keycloak/import/hotel-realm.json)) i importuje się sam przy starcie kontenera. Zawiera role `GUEST` i `ADMIN` (nowe konta dostają `GUEST`), klientów `hotel-frontend` (aplikacja) i `hotel-dev` (tylko do testów z curl/Postmana) oraz konta z [client/KONTA.md](client/KONTA.md) (`anna@example.com`, `jan@example.com`, `admin@example.com`, hasło `demo123`). Konta mają w realmie stałe ID, żeby przykładowe rezerwacje w backendzie należały do Anny i Jana.
+Realm `hotel` jest w repo ([`keycloak/import/hotel-realm.json`](keycloak/import/hotel-realm.json)) i importuje się sam przy starcie kontenera. Zawiera role `GUEST` i `ADMIN` (nowe konta dostają `GUEST`), klientów `hotel-frontend` (aplikacja), `hotel-swagger` (przycisk *Authorize* w Swagger UI) i `hotel-dev` (tylko do testów z curl/Postmana) oraz konta z [client/KONTA.md](client/KONTA.md) (`anna@example.com`, `jan@example.com`, `admin@example.com`, hasło `demo123`). Konta mają w realmie stałe ID, żeby przykładowe rezerwacje w backendzie należały do Anny i Jana.
 
 Po zmianie pliku realmu Keycloak trzeba utworzyć od nowa (`docker compose up -d --force-recreate keycloak`), bo istniejącego realmu import nie nadpisuje.
 
@@ -134,6 +134,7 @@ docker compose up --build
 
 - Keycloak: `http://localhost:8180` (konsola admina: `admin` / `admin`)
 - API: `http://localhost:8080`
+- **Swagger UI: `http://localhost:8080/swagger-ui.html`** – opis wszystkich endpointów; *Authorize* loguje przez Keycloak, potem *Try it out* wywołuje API z tokenem.
 
 Backend lokalnie (np. z IDE), z Keycloakiem z Dockera:
 
@@ -147,7 +148,7 @@ Testy backendu nie wymagają Keycloaka: `cd backend && ./mvnw test`.
 
 ### REST API
 
-Pełny opis (pola, przykłady, kody błędów) jest w formacie OpenAPI 3 pod `/v3/api-docs` i w Swagger UI (`/swagger-ui.html`). Skrót:
+Pełny opis (pola, przykłady, kody błędów) jest w Swagger UI i pod `/v3/api-docs` (OpenAPI 3). Skrót:
 
 | Metoda i adres | Kto | Co robi |
 |---|---|---|
