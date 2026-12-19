@@ -59,7 +59,7 @@ Przy wyszukiwaniu i ponownie przy zapisie sprawdzić, czy dla tego samego pokoju
 ## 4. Panel administratora
 
 - [x] **Pokoje** – lista, filtrowanie i usuwanie z potwierdzeniem. Obsłużyć odmowę usunięcia pokoju z bieżącymi lub przyszłymi rezerwacjami.
-- [x] **Dodawanie i edycja pokoju** – wspólny ekran z unikalnym numerem, typem, ceną za noc i opcjonalnym opisem. Przy edycji wczytać dane i zablokować zmianę numeru. Po zapisie odświeżyć listę i wyświetlić potwierdzenie. Przy anulowaniu zachować filtry.
+- [x] **Dodawanie i edycja pokoju** – wspólny ekran z unikalnym numerem, typem, ceną za noc i opisem wymaganym przez API (opcjonalnym w demo). Przy edycji wczytać dane i zablokować zmianę numeru. Po zapisie odświeżyć listę i wyświetlić potwierdzenie. Przy anulowaniu zachować filtry.
 - [x] **Rezerwacje** – lista wszystkich pobytów, wyszukiwanie po e-mailu gościa, kodzie lub numerze pokoju, filtry po dniach pobytu i statusie, szczegóły oraz anulowanie po potwierdzeniu.
 - [ ] Uzgodnić możliwość dodawania i zmiany pobytu w imieniu gościa.
 - [x] **Użytkownicy** – lista kont demonstracyjnych i zarejestrowanych gości, wyszukiwanie po imieniu, nazwisku lub e-mailu, filtr roli i przejście do rezerwacji wybranego gościa.
@@ -80,7 +80,8 @@ Ustalenia można prowadzić równolegle z pierwszym demo. Podłączać kolejne f
 - [x] **Sesja przez Keycloak** – `--dart-define=AUTH_MODE=keycloak` (domyślnie `demo`). Logowanie i rejestracja (`prompt=create`) na stronie Keycloaka (pakiet `oidc`, Authorization Code + PKCE), rola z `realm_access.roles` w access tokenie, sesja przywracana po odświeżeniu, wylogowanie kończy sesję w Keycloaku. Realm `hotel`, klient `hotel-frontend`, adresy powrotu: web `<adres>/redirect.html`, mobile `pl.tim.hotel:/oauth2redirect`. Sprawdzone w przeglądarce z lokalnym Keycloakiem i backendem; na telefonie jeszcze nie.
 - [x] **Flutter Web w lokalnym Docker Compose** – nginx serwuje aplikację na porcie `WEB_PORT` (domyślnie 3000) i przekazuje `/api/` do backendu. Na porcie 3001 sprawdzono logowanie przez Keycloak, powrót do panelu gościa i otwarcie formularza rejestracji.
 - [x] **REST API gościa** – w trybie `keycloak` podłączyć wyszukiwanie pokoi, listę własnych rezerwacji, rezerwowanie, anulowanie, zameldowanie i wymeldowanie. Obsłużyć `API_BASE_URL` i błędy bez przełączania na dane demonstracyjne. Sprawdzone w przeglądarce z Keycloakiem i backendem.
-- [ ] Podłączyć repozytoria administratora oraz skonfigurować adres WebSocket i źródło zdarzeń.
+- [x] **REST API pokoi administratora** – pobrać pełną listę oraz dostępność na dziś. Podłączyć dodawanie, edycję i usuwanie. Sprawdzono w przeglądarce zmianę ceny widoczną u gościa oraz odmowę usunięcia pokoju z aktywną rezerwacją.
+- [ ] Podłączyć rezerwacje i użytkowników administratora oraz skonfigurować adres WebSocket i źródło zdarzeń.
 - [ ] Obsłużyć błędy walidacji, brak sesji, brak uprawnień, brak zasobu, konflikt i utratę połączenia. Sprawdzić dostęp z przeglądarki na porcie 3000 oraz z urządzenia mobilnego.
 - [x] Zaktualizować [README klienta](README.md) o uruchamianie obu trybów, konfigurację i scenariusze demonstracyjne.
 

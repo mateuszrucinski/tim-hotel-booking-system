@@ -2,7 +2,9 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/config.dart';
+import '../../data/admin_rooms_repository.dart';
 import '../../data/api_guest_repository.dart';
+import '../../data/hotel_api.dart';
 import '../rooms/catalog.dart';
 import 'account.dart';
 import 'landscape.dart';
@@ -46,17 +48,19 @@ class _WelcomeState extends State<Welcome> {
     final session = widget.session!;
     final client = http.Client();
     try {
+      final base =
+          widget.apiBase ?? AppConfig.fromEnvironment(Uri.base).apiBase;
       final guest = account.role == Role.guest
-          ? ApiGuestRepository(
-              widget.apiBase ?? AppConfig.fromEnvironment(Uri.base).apiBase,
-              client,
-              session.accessToken,
-            )
+          ? ApiGuestRepository(base, client, session.accessToken)
+          : null;
+      final adminRooms = account.role == Role.admin
+          ? ApiAdminRoomsRepository(HotelApi(base, client, session.accessToken))
           : null;
       await Navigator.push<void>(
         context,
         MaterialPageRoute(
-          builder: (_) => Dashboard(account, catalog, guest: guest),
+          builder: (_) =>
+              Dashboard(account, catalog, guest: guest, adminRooms: adminRooms),
         ),
       );
     } finally {

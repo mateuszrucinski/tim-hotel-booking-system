@@ -14,7 +14,7 @@ flutter analyze
 flutter test
 ```
 
-W trybie `demo` aplikacja działa bez serwera. W trybie `keycloak` panele gościa korzystają z REST API. Dla `flutter run` domyślny adres to `http://localhost:8080/api/`. Można go zmienić przez `--dart-define=API_BASE_URL=https://hotel.example.com/api/`. W Dockerze przeglądarka używa `/api/` przez nginx. Panel administratora pozostaje demonstracyjny.
+W trybie `demo` aplikacja działa bez serwera. W trybie `keycloak` oba panele gościa i zakładka „Pokoje” administratora korzystają z REST API. Dla `flutter run` domyślny adres to `http://localhost:8080/api/`. Można go zmienić przez `--dart-define=API_BASE_URL=https://hotel.example.com/api/`. W Dockerze przeglądarka używa `/api/` przez nginx. Zakładki administratora „Rezerwacje” i „Użytkownicy” pozostają demonstracyjne.
 
 ### Sprawdzenie paneli gościa
 
@@ -23,11 +23,19 @@ W trybie `demo` aplikacja działa bez serwera. W trybie `keycloak` panele gości
 3. Anuluj tę rezerwację i wróć do wyszukiwania. Pokój powinien być znów dostępny.
 4. Zarezerwuj go ponownie. Wybierz „Zamelduj się”, potem „Wymelduj się”. Zakończony pobyt trafi do historii.
 
-Listy odświeżają się po wejściu w zakładkę i przyciskiem „Odśwież”. Backend przechowuje rezerwacje do restartu procesu.
+Listy odświeżają się po wejściu w zakładkę i przyciskiem „Odśwież”. Backend przechowuje pokoje i rezerwacje do restartu procesu.
+
+### Zarządzanie pokojami
+
+Zaloguj się jako administrator i otwórz „Pokoje”. Lista obejmuje wszystkie pokoje. Dostępność na dziś pochodzi z osobnego zapytania o najbliższą noc. Filtry numeru i typu działają na pobranej liście. Formularz API wymaga numeru od 1 do 9999, typu, ceny od 1 do 100 000 zł i opisu do 200 znaków. Cenę możesz wpisać z przecinkiem lub kropką.
+
+Po zapisaniu zmian odśwież „Pokoje” na koncie gościa, żeby sprawdzić nową ofertę. Usunięcie pokoju z aktywną rezerwacją lub trwającym pobytem jest zablokowane.
 
 | Plik | Rola |
 |---|---|
 | `lib/app/config.dart` | Konfiguracja z `--dart-define` (tryb logowania, adres Keycloaka) |
+| `lib/data/hotel_api.dart` | Wspólna obsługa żądań HTTP, tokenów i błędów |
+| `lib/data/admin_rooms_repository.dart` | Lista, dostępność i zarządzanie pokojami |
 | `lib/data/api_guest_repository.dart` | Zapytania do API pokoi i rezerwacji gościa |
 | `lib/features/auth/session.dart` | Interfejs sesji i odczyt ról z tokena |
 | `lib/features/auth/keycloak_session.dart` | Logowanie przez Keycloak (pakiet `oidc`) |

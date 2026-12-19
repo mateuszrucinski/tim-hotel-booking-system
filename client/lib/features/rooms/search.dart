@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/guest_repository.dart';
+import '../../data/hotel_api.dart';
 import '../load_error.dart';
 import 'catalog.dart';
 
@@ -28,7 +29,7 @@ class _RoomSearchState extends State<RoomSearch> {
   late RangeValues prices = fullRange;
   List<Room> results = [];
   bool loading = true;
-  GuestException? error;
+  HotelException? error;
   int request = 0;
 
   @override
@@ -72,7 +73,7 @@ class _RoomSearchState extends State<RoomSearch> {
           }
         }
       });
-    } on GuestException catch (e) {
+    } on HotelException catch (e) {
       if (!mounted || current != request) return;
       setState(() {
         error = e;

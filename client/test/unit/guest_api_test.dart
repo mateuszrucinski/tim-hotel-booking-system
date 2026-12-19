@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hotel_booking_frontend/app/config.dart';
 import 'package:hotel_booking_frontend/data/api_guest_repository.dart';
-import 'package:hotel_booking_frontend/data/guest_repository.dart';
+import 'package:hotel_booking_frontend/data/hotel_api.dart';
 import 'package:hotel_booking_frontend/features/rooms/catalog.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -175,14 +175,14 @@ void main() {
       );
       await expectLater(
         api.bookings(),
-        throwsA(isA<GuestException>().having((e) => e.status, 'status', 401)),
+        throwsA(isA<HotelException>().having((e) => e.status, 'status', 401)),
       );
       expect(calls, 0);
       token = 'abc';
       await expectLater(
         api.reserve(room, stay),
         throwsA(
-          isA<GuestException>()
+          isA<HotelException>()
               .having((e) => e.message, 'opis', 'Termin zajęty.')
               .having((e) => e.status, 'status', 409),
         ),
@@ -191,7 +191,7 @@ void main() {
         await expectLater(
           api.bookings(),
           throwsA(
-            isA<GuestException>().having((e) => e.status, 'status', code),
+            isA<HotelException>().having((e) => e.status, 'status', code),
           ),
         );
       }

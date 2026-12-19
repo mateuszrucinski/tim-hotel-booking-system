@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'data/admin_rooms_repository.dart';
 import 'data/guest_repository.dart';
+import 'data/hotel_api.dart';
 import 'features/admin/reservations.dart';
 import 'features/admin/rooms.dart';
 import 'features/admin/users.dart';
@@ -12,10 +14,17 @@ import 'features/rooms/search.dart';
 
 class Dashboard extends StatefulWidget {
   final RoomCatalog catalog;
-  Dashboard(this.account, this.catalog, {super.key, DemoAuth? auth, this.guest})
-    : auth = auth ?? DemoAuth();
+  Dashboard(
+    this.account,
+    this.catalog, {
+    super.key,
+    DemoAuth? auth,
+    this.guest,
+    this.adminRooms,
+  }) : auth = auth ?? DemoAuth();
   final DemoAuth auth;
   final GuestRepository? guest;
+  final AdminRoomsRepository? adminRooms;
   final Account account;
   @override
   State<Dashboard> createState() => _DashboardState();
@@ -27,6 +36,8 @@ class _DashboardState extends State<Dashboard> {
 
   late final guest =
       widget.guest ?? DemoGuestRepository(widget.catalog, widget.account.email);
+  late final adminRooms =
+      widget.adminRooms ?? DemoAdminRoomsRepository(widget.catalog);
   Future<List<Reservation>>? bookings;
   int searchVersion = 0;
   bool saving = false;
@@ -66,7 +77,7 @@ class _DashboardState extends State<Dashboard> {
         BookingAction.checkOut =>
           'Wymeldowano z pokoju ${booking.room.number}.',
       });
-    } on GuestException catch (error) {
+    } on HotelException catch (error) {
       if (!mounted) return;
       select(index);
       message(error.message);
@@ -128,7 +139,7 @@ class _DashboardState extends State<Dashboard> {
   }
 
   Widget adminSection() => switch (index) {
-    0 => AdminRooms(catalog: widget.catalog),
+    0 => AdminRooms(repository: adminRooms),
     1 => AdminReservations(
       bookings: widget.catalog.forAdmin(widget.account),
       onCancel: cancelReservation,

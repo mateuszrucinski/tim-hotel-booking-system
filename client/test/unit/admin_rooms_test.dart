@@ -4,13 +4,37 @@ import 'package:hotel_booking_frontend/features/rooms/catalog.dart';
 
 void main() {
   final today = DateTime(2026, 1, 1);
-  test('Numer i cena wymagają dodatniej liczby całkowitej', () {
-    for (final input in [null, '', '0', '-1', '2.5', '0x10', 'abc']) {
+  test('Numer wymaga dodatniej liczby całkowitej do 9999', () {
+    for (final input in [null, '', '0', '-1', '10000', '2.5', '0x10', 'abc']) {
       expect(validateRoomValue(input), isNotNull, reason: 'Wartość: $input');
     }
     expect(validateRoomValue(' 250 '), isNull);
   });
 
+  test('Cena i opis zgodne z API pokoi', () {
+    for (final invalid in [
+      '0',
+      '0,99',
+      '100000.01',
+      '12,333',
+      '1e3',
+      'NaN',
+      '-10',
+      '',
+    ]) {
+      expect(parseRoomPrice(invalid), isNull, reason: invalid);
+    }
+    expect(parseRoomPrice('1'), 1);
+    expect(parseRoomPrice(' 280,75 '), 280.75);
+    expect(parseRoomPrice('100000.00'), 100000);
+    expect(validateDescription('  ', requiredDescription: true), isNotNull);
+    expect(validateDescription('', requiredDescription: false), isNull);
+    expect(
+      validateDescription('a' * 201, requiredDescription: true),
+      isNotNull,
+    );
+    expect(validateDescription('a' * 200, requiredDescription: true), isNull);
+  });
   test('Zajęty numer jest niedozwolony tylko przy dodawaniu', () {
     final catalog = RoomCatalog.demo(today);
     expect(validateRoomValue('0101', isTaken: catalog.hasNumber), isNotNull);

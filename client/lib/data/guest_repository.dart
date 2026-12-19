@@ -1,4 +1,5 @@
 import '../features/rooms/catalog.dart';
+import 'hotel_api.dart';
 
 abstract interface class GuestRepository {
   Future<List<Room>> search(
@@ -10,14 +11,6 @@ abstract interface class GuestRepository {
   Future<List<Reservation>> bookings();
   Future<Reservation> reserve(Room room, Stay stay);
   Future<Reservation> change(Reservation booking, BookingAction action);
-}
-
-class GuestException implements Exception {
-  const GuestException(this.message, {this.status});
-  final String message;
-  final int? status;
-  @override
-  String toString() => message;
 }
 
 class DemoGuestRepository implements GuestRepository {
@@ -39,7 +32,7 @@ class DemoGuestRepository implements GuestRepository {
   @override
   Future<Reservation> reserve(Room room, Stay stay) async =>
       catalog.reserve(email, room, stay) ??
-      (throw const GuestException('Termin jest już zajęty.', status: 409));
+      (throw const HotelException('Termin jest już zajęty.', status: 409));
 
   @override
   Future<Reservation> change(Reservation booking, BookingAction action) async {
@@ -50,7 +43,7 @@ class DemoGuestRepository implements GuestRepository {
       action,
       DateTime(now.year, now.month, now.day),
     )) {
-      throw const GuestException(
+      throw const HotelException(
         'Nie można zmienić tej rezerwacji.',
         status: 409,
       );

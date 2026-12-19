@@ -1,11 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/admin_rooms_repository.dart';
+import '../../data/hotel_api.dart';
+import '../load_error.dart';
 import '../rooms/catalog.dart';
 import 'room_form.dart';
 
 class AdminRooms extends StatefulWidget {
-  const AdminRooms({super.key, required this.catalog});
-  final RoomCatalog catalog;
+  const AdminRooms({super.key, required this.repository});
+  final AdminRoomsRepository repository;
   @override
   State<AdminRooms> createState() => _AdminRoomsState();
 }
@@ -14,35 +17,67 @@ class _AdminRoomsState extends State<AdminRooms> {
   RoomType? type;
   String query = '';
 
+  RoomInventory? inventory;
+  HotelException? error;
+  bool busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    final today = DateUtils.dateOnly(DateTime.now());
+    final night = Stay(today, DateUtils.addDaysToDate(today, 1));
+    try {
+      final result = await widget.repository.load(night);
+      if (mounted) setState(() => inventory = result);
+    } on HotelException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        inventory = null;
+        error = e;
+      });
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  void message(String text) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
   Future<void> openRoomForm([Room? original]) async {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     final room = await Navigator.push<Room>(
       context,
       MaterialPageRoute(
-        builder: (_) =>
-            RoomFormScreen(catalog: widget.catalog, original: original),
+        builder: (_) => RoomFormScreen(
+          repository: widget.repository,
+          numbers: {for (final r in inventory!.rooms) r.number},
+          original: original,
+        ),
       ),
     );
     if (!mounted || room == null) return;
-    final saved = widget.catalog.saveRoom(room, original: original);
-    if (saved) {
-      setState(() {
-        if (type != room.type) type = null;
-        if (!room.number.toString().contains(query)) {
-          query = '';
-          search.clear();
-        }
-      });
-      final message = original == null
-          ? 'Dodano pokój ${room.number}.'
-          : 'Zapisano zmiany w pokoju ${room.number}.';
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Nie udało się zapisać pokoju.')),
-      );
+    if (type != room.type) type = null;
+    if (!room.number.toString().contains(query)) {
+      query = '';
+      search.clear();
     }
+    message(
+      original == null
+          ? 'Dodano pokój ${room.number}.'
+          : 'Zapisano zmiany w pokoju ${room.number}.',
+    );
+    await load();
   }
 
   Future<void> remove(Room room) async {
@@ -64,17 +99,16 @@ class _AdminRoomsState extends State<AdminRooms> {
       ),
     );
     if (!mounted || confirmed != true) return;
-    if (widget.catalog.removeRoom(room, DateUtils.dateOnly(DateTime.now()))) {
-      setState(() {});
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Nie można usunąć pokoju z bieżącą lub przyszłą rezerwacją.',
-          ),
-        ),
-      );
+    setState(() => busy = true);
+    try {
+      await widget.repository.remove(room);
+      if (!mounted) return;
+      message('Usunięto pokój ${room.number}.');
+    } on HotelException catch (e) {
+      if (!mounted) return;
+      message(e.message);
     }
+    await load();
   }
 
   final search = TextEditingController();
@@ -87,15 +121,13 @@ class _AdminRoomsState extends State<AdminRooms> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final rooms = widget.catalog.rooms
+    final rooms = (inventory?.rooms ?? const <Room>[])
         .where(
           (r) =>
               (type == null || r.type == type) &&
               r.number.toString().contains(query),
         )
         .toList();
-    final today = DateUtils.dateOnly(DateTime.now());
-    final night = Stay(today, DateUtils.addDaysToDate(today, 1));
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 980),
@@ -118,17 +150,30 @@ class _AdminRoomsState extends State<AdminRooms> {
               runSpacing: 10,
               children: [
                 Text(
-                  'Pokoje · ${rooms.length}',
+                  inventory == null ? 'Pokoje' : 'Pokoje · ${rooms.length}',
                   style: TextStyle(
                     fontFamily: 'serif',
                     color: theme.colorScheme.primary,
                     fontSize: 32,
                   ),
                 ),
-                FilledButton.icon(
-                  onPressed: openRoomForm,
-                  icon: const Icon(Icons.add),
-                  label: const Text('Dodaj pokój'),
+                Wrap(
+                  spacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    IconButton(
+                      tooltip: 'Odśwież pokoje',
+                      onPressed: busy ? null : load,
+                      icon: const Icon(Icons.refresh),
+                    ),
+                    FilledButton.icon(
+                      onPressed: busy || inventory == null
+                          ? null
+                          : openRoomForm,
+                      icon: const Icon(Icons.add),
+                      label: const Text('Dodaj pokój'),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -187,7 +232,16 @@ class _AdminRoomsState extends State<AdminRooms> {
               ],
             ),
             const SizedBox(height: 14),
-            if (rooms.isEmpty) const Text('Brak pokoi spełniających kryteria.'),
+            if (busy)
+              const LinearProgressIndicator()
+            else if (error != null)
+              LoadError(error!, load)
+            else if (rooms.isEmpty)
+              Text(
+                inventory!.rooms.isEmpty
+                    ? 'Brak pokoi w ofercie.'
+                    : 'Brak pokoi spełniających kryteria.',
+              ),
             for (final room in rooms)
               Card(
                 color: Colors.white,
@@ -215,11 +269,11 @@ class _AdminRoomsState extends State<AdminRooms> {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
-                            '${room.price} zł / noc',
+                            '${pln(room.price)} / noc',
                             style: theme.textTheme.titleMedium,
                           ),
                           Text(
-                            widget.catalog.available(room, night)
+                            inventory!.available.contains(room.number)
                                 ? 'Dziś wolny'
                                 : 'Dziś zarezerwowany',
                             style: TextStyle(color: theme.colorScheme.primary),
@@ -232,12 +286,12 @@ class _AdminRoomsState extends State<AdminRooms> {
                         children: [
                           IconButton(
                             tooltip: 'Edytuj pokój ${room.number}',
-                            onPressed: () => openRoomForm(room),
+                            onPressed: busy ? null : () => openRoomForm(room),
                             icon: const Icon(Icons.edit_outlined),
                           ),
                           IconButton(
                             tooltip: 'Usuń pokój ${room.number}',
-                            onPressed: () => remove(room),
+                            onPressed: busy ? null : () => remove(room),
                             icon: const Icon(Icons.delete_outline),
                             color: theme.colorScheme.error,
                           ),

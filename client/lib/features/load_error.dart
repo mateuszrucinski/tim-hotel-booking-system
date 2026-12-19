@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../data/guest_repository.dart';
+import '../data/hotel_api.dart';
 
 class LoadError extends StatelessWidget {
   const LoadError(this.error, this.retry, {super.key});
@@ -14,7 +14,7 @@ class LoadError extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          error is GuestException
+          error is HotelException
               ? error.toString()
               : 'Nie udało się pobrać danych.',
           textAlign: TextAlign.center,
