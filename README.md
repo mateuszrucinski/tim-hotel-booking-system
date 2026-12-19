@@ -126,15 +126,22 @@ Po zmianie pliku realmu Keycloak trzeba utworzyć od nowa (`docker compose up -d
 
 ### Uruchomienie
 
-Całość w Dockerze (z głównego katalogu repo):
+Z głównego katalogu repozytorium uruchom Flutter Web, Keycloak i backend. Docker zbuduje frontend bez lokalnej instalacji Fluttera.
 
 ```bash
 docker compose up --build
 ```
 
+- **Aplikacja** – [http://localhost:3000](http://localhost:3000). Użyj adresu z `localhost`, który jest zarejestrowany w Keycloaku.
 - Keycloak: `http://localhost:8180` (konsola admina: `admin` / `admin`)
 - API: `http://localhost:8080`
 - **Swagger UI: `http://localhost:8080/swagger-ui.html`** – opis wszystkich endpointów; *Authorize* loguje przez Keycloak, potem *Try it out* wywołuje API z tokenem.
+
+Kontener `web` czeka na gotowość Keycloaka. Nginx serwuje aplikację przez HTTP i przekazuje żądania `/api/` do backendu. Logowanie i rejestracja działają przez Keycloak. Pokoje i rezerwacje we Flutterze nadal korzystają z danych demonstracyjnych.
+
+Jeśli port 3000 zajmuje lokalny Flutter, uruchom `WEB_PORT=3001 docker compose up --build` i otwórz [http://localhost:3001](http://localhost:3001). Możesz też zapisać `WEB_PORT=3001` w pliku `.env`. Wybierz port przed pierwszym uruchomieniem. Zmiana portu powoduje odtworzenie lokalnego kontenera Keycloaka i utratę kont dodanych po imporcie.
+
+Po zmianach we frontendzie lub zmianie `KC_HOSTNAME` przebuduj obraz poleceniem `docker compose up -d --build web`. Jeśli ustawiasz `WEB_PORT` w poleceniu, podawaj go przy każdym uruchomieniu.
 
 Backend lokalnie (np. z IDE), z Keycloakiem z Dockera:
 
@@ -318,15 +325,15 @@ Do korzystania z funkcjonalności wymagających komunikacji z API konieczne jest
 
 ### Logowanie przez Keycloak
 
-Domyślnie aplikacja działa w trybie demonstracyjnym (formularz i konta z [KONTA.md](client/KONTA.md), bez serwera). Logowanie przez Keycloak włącza się przy uruchomieniu:
+Przy uruchamianiu przez `flutter run` aplikacja domyślnie działa w trybie demonstracyjnym (formularz i konta z [KONTA.md](client/KONTA.md), bez serwera). W Docker Compose logowanie przez Keycloak jest już włączone. Aby włączyć je także w lokalnym Flutterze, wykonaj poniższe polecenia.
 
 ```bash
-docker compose up keycloak            # z katalogu głównego repo
+docker compose up -d keycloak         # z katalogu głównego repo
 cd client
 flutter run -d chrome --web-port=3000 --dart-define=AUTH_MODE=keycloak
 ```
 
-Port 3000 jest ważny: tylko taki adres powrotu jest dozwolony w realmie. Przyciski „Zaloguj się” i „Zarejestruj się” otwierają stronę Keycloaka w nowej karcie. Po zalogowaniu karta wraca na `redirect.html` i sama się zamyka. Sesja przetrwa odświeżenie strony, a „Wyloguj” kończy ją też w Keycloaku.
+Keycloak dopuszcza powrót na `http://localhost:3000` oraz na adres ustawiony przez `WEB_PORT` w Compose. Przyciski „Zaloguj się” i „Zarejestruj się” otwierają stronę Keycloaka w nowej karcie. Po zalogowaniu karta wraca na `redirect.html` i sama się zamyka. Sesja przetrwa odświeżenie strony, a „Wyloguj” kończy ją też w Keycloaku.
 
 | `--dart-define` | Domyślnie | Opis |
 |---|---|---|

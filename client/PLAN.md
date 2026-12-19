@@ -78,6 +78,7 @@ Ustalenia można prowadzić równolegle z pierwszym demo. Podłączać kolejne f
 | Administrator | Ustalić operacje i uprawnienia dla pokoi, użytkowników i rezerwacji oraz format list i błędów. |
 
 - [x] **Sesja przez Keycloak** – `--dart-define=AUTH_MODE=keycloak` (domyślnie `demo`). Logowanie i rejestracja (`prompt=create`) na stronie Keycloaka (pakiet `oidc`, Authorization Code + PKCE), rola z `realm_access.roles` w access tokenie, sesja przywracana po odświeżeniu, wylogowanie kończy sesję w Keycloaku. Realm `hotel`, klient `hotel-frontend`, adresy powrotu: web `<adres>/redirect.html`, mobile `pl.tim.hotel:/oauth2redirect`. Sprawdzone w przeglądarce z lokalnym Keycloakiem i backendem; na telefonie jeszcze nie.
+- [x] **Flutter Web w lokalnym Docker Compose** – nginx serwuje aplikację na porcie `WEB_PORT` (domyślnie 3000) i przekazuje `/api/` do backendu. Na porcie 3001 sprawdzono logowanie przez Keycloak, powrót do panelu gościa i otwarcie formularza rejestracji.
 - [ ] Dodać konfigurację adresów HTTP i WebSocket oraz trybu `mock` / `api`. W trybie API podmienić implementacje zdalnych repozytoriów, sesji i źródła zdarzeń. Przy awarii API wyświetlić błąd bez przełączania na fikcyjne dane.
 - [ ] Obsłużyć błędy walidacji, brak sesji, brak uprawnień, brak zasobu, konflikt i utratę połączenia. Sprawdzić dostęp z przeglądarki na porcie 3000 oraz z urządzenia mobilnego.
 - [ ] Zaktualizować [README klienta](README.md) o uruchamianie obu trybów, konfigurację i scenariusze demonstracyjne.

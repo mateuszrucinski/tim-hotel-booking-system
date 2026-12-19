@@ -1,8 +1,8 @@
-# Środowisko deweloperskie: Keycloak + backend.
+# Środowisko deweloperskie: Flutter Web + Keycloak + backend.
 # Uruchomienie z katalogu głównego repo:  docker compose up --build
+#   Frontend:                  http://localhost:3000
 #   Keycloak (konsola admina): http://localhost:8180  (admin / admin – konto do konsoli, nie do aplikacji)
 #   Backend API:               http://localhost:8080
-# PostgreSQL i frontend (Flutter Web za nginx) dojdą tu jako kolejne serwisy.
 
 services:
   keycloak:
@@ -17,10 +17,26 @@ services:
       # Pozwala backendowi rozmawiać z Keycloakiem po sieci dockera (http://keycloak:8080).
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
       KC_HEALTH_ENABLED: "true"
+      # Adres powrotu i dozwolone źródło dla klienta hotel-frontend przy imporcie realmu.
+      HOTEL_PUBLIC_URL: http://localhost:${WEB_PORT:-3000}
     ports:
       - "8180:8080"
     volumes:
       - ./keycloak/import:/opt/keycloak/data/import:ro
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -ec
+        - |
+          exec 3<>/dev/tcp/127.0.0.1/9000
+          printf 'GET /health/ready HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3
+          read -r status <&3
+          [[ "$$status" == *" 200 "* ]]
+      interval: 5s
+      timeout: 3s
+      start_period: 60s
+      retries: 12
 
   backend:
     build: ./backend
@@ -28,8 +44,23 @@ services:
       KEYCLOAK_ISSUER_URI: ${KC_HOSTNAME:-http://localhost:8180}/realms/hotel
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/hotel/protocol/openid-connect/certs
       KEYCLOAK_AUDIENCE: hotel-api
-      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:${WEB_PORT:-3000}}
     ports:
       - "8080:8080"
     depends_on:
       - keycloak
+
+  web:
+    build:
+      context: .
+      dockerfile: client/Dockerfile
+      target: development
+      args:
+        KEYCLOAK_ISSUER: ${KC_HOSTNAME:-http://localhost:8180}/realms/hotel
+    ports:
+      - "${WEB_PORT:-3000}:80"
+    depends_on:
+      backend:
+        condition: service_started
+      keycloak:
+        condition: service_healthy
