@@ -1,11 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/guest_repository.dart';
+import '../load_error.dart';
 import 'catalog.dart';
 
 class RoomSearch extends StatefulWidget {
-  const RoomSearch({super.key, required this.catalog, required this.onBook});
-  final RoomCatalog catalog;
-  final void Function(Room, Stay) onBook;
+  const RoomSearch({
+    super.key,
+    required this.repository,
+    required this.onBook,
+    this.version = 0,
+  });
+  final GuestRepository repository;
+  final int version;
+  final void Function(Room, Stay)? onBook;
   @override
   State<RoomSearch> createState() => _RoomSearchState();
 }
@@ -16,14 +24,69 @@ class _RoomSearchState extends State<RoomSearch> {
   late final initial = Stay(today, DateUtils.addDaysToDate(today, 1));
   late Stay stay = initial;
   RoomType? type;
-  late final fullRange = RangeValues(0, widget.catalog.priceLimit.toDouble());
+  RangeValues fullRange = const RangeValues(0, 600);
   late RangeValues prices = fullRange;
+  List<Room> results = [];
+  bool loading = true;
+  GuestException? error;
+  int request = 0;
 
-  void reset() => setState(() {
+  @override
+  void initState() {
+    super.initState();
+    search();
+  }
+
+  @override
+  void didUpdateWidget(RoomSearch oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.version != oldWidget.version ||
+        widget.repository != oldWidget.repository) {
+      search();
+    }
+  }
+
+  Future<void> search() async {
+    final current = ++request;
+    setState(() {
+      loading = true;
+      results = [];
+      error = null;
+    });
+    try {
+      final rooms = await widget.repository.search(
+        stay,
+        type: type,
+        min: prices.start.round(),
+        max: prices.end == fullRange.end ? null : prices.end.round(),
+      );
+      // Szybka zmiana filtrów może odwrócić kolejność odpowiedzi.
+      if (!mounted || current != request) return;
+      setState(() {
+        results = rooms;
+        loading = false;
+        for (final room in rooms) {
+          if (room.price > fullRange.end) {
+            fullRange = RangeValues(0, (room.price / 100).ceil() * 100.0);
+            prices = RangeValues(prices.start, fullRange.end);
+          }
+        }
+      });
+    } on GuestException catch (e) {
+      if (!mounted || current != request) return;
+      setState(() {
+        error = e;
+        loading = false;
+      });
+    }
+  }
+
+  void reset() {
     stay = initial;
     type = null;
     prices = fullRange;
-  });
+    search();
+  }
 
   Future<void> pickDates() async {
     final dates = await showDateRangePicker(
@@ -41,7 +104,15 @@ class _RoomSearchState extends State<RoomSearch> {
       );
       return;
     }
-    setState(() => stay = Stay(dates.start, dates.end));
+    final selected = Stay(dates.start, dates.end);
+    if (selected.nights > 30) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Wybierz pobyt do 30 nocy.')),
+      );
+      return;
+    }
+    stay = selected;
+    search();
   }
 
   @override
@@ -49,12 +120,6 @@ class _RoomSearchState extends State<RoomSearch> {
     final theme = Theme.of(context);
     final green = theme.colorScheme.primary;
     final format = MaterialLocalizations.of(context).formatCompactDate;
-    final results = widget.catalog.search(
-      stay,
-      type: type,
-      min: prices.start.round(),
-      max: prices.end.round(),
-    );
     final n = stay.nights;
     final nights =
         "$n ${n == 1
@@ -134,7 +199,10 @@ class _RoomSearchState extends State<RoomSearch> {
                                   child: Text(option.label),
                                 ),
                             ],
-                            onChanged: (value) => setState(() => type = value),
+                            onChanged: (value) {
+                              type = value;
+                              search();
+                            },
                           ),
                           const SizedBox(height: 12),
                           Text(
@@ -151,7 +219,14 @@ class _RoomSearchState extends State<RoomSearch> {
                         values: prices,
                         max: fullRange.end,
                         divisions: (fullRange.end ~/ 10).clamp(1, 100),
-                        onChanged: (value) => setState(() => prices = value),
+                        onChanged: (value) => setState(() {
+                          prices = value;
+                          request++;
+                          results = [];
+                          error = null;
+                          loading = true;
+                        }),
+                        onChangeEnd: (_) => search(),
                       ),
                     ),
                   ],
@@ -163,7 +238,9 @@ class _RoomSearchState extends State<RoomSearch> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(
-                    'Dostępne pokoje · ${results.length}',
+                    loading || error != null
+                        ? 'Dostępne pokoje'
+                        : 'Dostępne pokoje · ${results.length}',
                     style: theme.textTheme.titleMedium,
                   ),
                   TextButton(
@@ -172,7 +249,11 @@ class _RoomSearchState extends State<RoomSearch> {
                   ),
                 ],
               ),
-              if (results.isEmpty)
+              if (loading)
+                const LinearProgressIndicator()
+              else if (error != null)
+                LoadError(error!, search)
+              else if (results.isEmpty)
                 const Padding(
                   padding: EdgeInsets.all(24),
                   child: Text(
@@ -222,15 +303,17 @@ class _RoomSearchState extends State<RoomSearch> {
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Text(
-                              '${room.total(stay)} zł',
+                              pln(room.total(stay)),
                               style: theme.textTheme.titleLarge?.copyWith(
                                 color: green,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
-                            Text('$nights × ${room.price} zł'),
+                            Text('$nights × ${pln(room.price)}'),
                             FilledButton(
-                              onPressed: () => widget.onBook(room, stay),
+                              onPressed: widget.onBook == null
+                                  ? null
+                                  : () => widget.onBook!(room, stay),
                               child: const Text('Rezerwuj'),
                             ),
                           ],

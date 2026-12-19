@@ -21,6 +21,7 @@ COPY client/ .
 ARG KEYCLOAK_ISSUER=/auth/realms/hotel
 RUN flutter build web --release \
       --dart-define=AUTH_MODE=keycloak \
+      --dart-define=API_BASE_URL=/api/ \
       --dart-define=KEYCLOAK_ISSUER="${KEYCLOAK_ISSUER}" \
       --dart-define=KEYCLOAK_CLIENT_ID=hotel-frontend
 

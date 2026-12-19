@@ -32,8 +32,8 @@
 ## 2. Pierwsze demo – rezerwacja i anulowanie
 
 - [x] **Wyszukiwarka** – wybrać przyjazd i wyjazd, opcjonalnie typ pokoju oraz cenę za noc od/do. Sprawdzać kolejność dat, nieujemne ceny i minimum ≤ maksimum. Dodać czyszczenie filtrów.
-- [ ] **Wyniki i szczegóły** – pokazać pokoje dostępne przez cały pobyt, typ, cenę za noc, liczbę nocy i koszt pobytu. Zachować filtry po powrocie do wyników.
-- [ ] **Potwierdzenie** – pokazać pokój, daty i kwotę. Zablokować ponowne wysłanie podczas zapisu. Po sukcesie pokazać kod i przejście do rezerwacji. Przy konflikcie odświeżyć wyniki z zachowaniem kryteriów.
+- [x] **Wyniki i szczegóły** – pokazać pokoje dostępne przez cały pobyt, typ, cenę za noc, liczbę nocy i koszt pobytu. Zachować filtry po powrocie do wyników.
+- [x] **Potwierdzenie** – pokazać pokój, daty i kwotę. Zablokować ponowne wysłanie podczas zapisu. Po sukcesie pokazać kod i przejście do rezerwacji. Przy konflikcie odświeżyć wyniki z zachowaniem kryteriów.
 - [x] **Moje rezerwacje** – pokazać tylko pobyty zalogowanego gościa, z podziałem na bieżące, przyszłe i historię. W szczegółach umożliwić anulowanie aktywnej rezerwacji po potwierdzeniu. Odświeżyć listę i dostępność.
 - [ ] Dla list i formularzy obsłużyć ładowanie, brak wyników, błąd i ponowienie. W mockach umożliwić wymuszenie błędu i konfliktu terminu.
 
@@ -53,8 +53,8 @@ Przy wyszukiwaniu i ponownie przy zapisie sprawdzić, czy dla tego samego pokoju
 
 ## 3. Zameldowanie i wymeldowanie
 
-- [ ] W szczegółach pokazać dozwolone akcje według statusu i dat pobytu. Na mockach umożliwić zameldowanie w dniu przyjazdu i wymeldowanie po zameldowaniu. Potwierdzić reguły czasowe z backendem.
-- [ ] Obsłużyć przejścia `ACTIVE → CHECKED_IN → CHECKED_OUT` i `ACTIVE → CANCELLED`. Po każdej akcji odświeżyć szczegóły, listę pobytów i dane pokoju. Zakończone i anulowane pobyty pozostawić w historii.
+- [x] W szczegółach pokazać dozwolone akcje według statusu i dat pobytu. Na mockach umożliwić zameldowanie w dniu przyjazdu i wymeldowanie po zameldowaniu. Potwierdzić reguły czasowe z backendem.
+- [x] Obsłużyć przejścia `ACTIVE → CHECKED_IN → CHECKED_OUT` i `ACTIVE → CANCELLED`. Po każdej akcji odświeżyć szczegóły, listę pobytów i dane pokoju. Zakończone i anulowane pobyty pozostawić w historii.
 
 ## 4. Panel administratora
 
@@ -79,9 +79,10 @@ Ustalenia można prowadzić równolegle z pierwszym demo. Podłączać kolejne f
 
 - [x] **Sesja przez Keycloak** – `--dart-define=AUTH_MODE=keycloak` (domyślnie `demo`). Logowanie i rejestracja (`prompt=create`) na stronie Keycloaka (pakiet `oidc`, Authorization Code + PKCE), rola z `realm_access.roles` w access tokenie, sesja przywracana po odświeżeniu, wylogowanie kończy sesję w Keycloaku. Realm `hotel`, klient `hotel-frontend`, adresy powrotu: web `<adres>/redirect.html`, mobile `pl.tim.hotel:/oauth2redirect`. Sprawdzone w przeglądarce z lokalnym Keycloakiem i backendem; na telefonie jeszcze nie.
 - [x] **Flutter Web w lokalnym Docker Compose** – nginx serwuje aplikację na porcie `WEB_PORT` (domyślnie 3000) i przekazuje `/api/` do backendu. Na porcie 3001 sprawdzono logowanie przez Keycloak, powrót do panelu gościa i otwarcie formularza rejestracji.
-- [ ] Dodać konfigurację adresów HTTP i WebSocket oraz trybu `mock` / `api`. W trybie API podmienić implementacje zdalnych repozytoriów, sesji i źródła zdarzeń. Przy awarii API wyświetlić błąd bez przełączania na fikcyjne dane.
+- [x] **REST API gościa** – w trybie `keycloak` podłączyć wyszukiwanie pokoi, listę własnych rezerwacji, rezerwowanie, anulowanie, zameldowanie i wymeldowanie. Obsłużyć `API_BASE_URL` i błędy bez przełączania na dane demonstracyjne. Sprawdzone w przeglądarce z Keycloakiem i backendem.
+- [ ] Podłączyć repozytoria administratora oraz skonfigurować adres WebSocket i źródło zdarzeń.
 - [ ] Obsłużyć błędy walidacji, brak sesji, brak uprawnień, brak zasobu, konflikt i utratę połączenia. Sprawdzić dostęp z przeglądarki na porcie 3000 oraz z urządzenia mobilnego.
-- [ ] Zaktualizować [README klienta](README.md) o uruchamianie obu trybów, konfigurację i scenariusze demonstracyjne.
+- [x] Zaktualizować [README klienta](README.md) o uruchamianie obu trybów, konfigurację i scenariusze demonstracyjne.
 
 ### HTTP i WebSocket – aktualizacja otwartych ekranów
 

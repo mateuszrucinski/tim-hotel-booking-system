@@ -1,18 +1,21 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'data/guest_repository.dart';
 import 'features/admin/reservations.dart';
 import 'features/admin/rooms.dart';
 import 'features/admin/users.dart';
 import 'features/auth/account.dart';
+import 'features/load_error.dart';
 import 'features/reservations/my_reservations.dart';
 import 'features/rooms/catalog.dart';
 import 'features/rooms/search.dart';
 
 class Dashboard extends StatefulWidget {
   final RoomCatalog catalog;
-  Dashboard(this.account, this.catalog, {super.key, DemoAuth? auth})
+  Dashboard(this.account, this.catalog, {super.key, DemoAuth? auth, this.guest})
     : auth = auth ?? DemoAuth();
   final DemoAuth auth;
+  final GuestRepository? guest;
   final Account account;
   @override
   State<Dashboard> createState() => _DashboardState();
@@ -22,24 +25,105 @@ class _DashboardState extends State<Dashboard> {
   int index = 0;
   DemoAccount? selectedGuest;
 
+  late final guest =
+      widget.guest ?? DemoGuestRepository(widget.catalog, widget.account.email);
+  Future<List<Reservation>>? bookings;
+  int searchVersion = 0;
+  bool saving = false;
+
   void select(int value, {DemoAccount? guest}) => setState(() {
     index = value;
     selectedGuest = guest;
+    if (widget.account.role == Role.guest) {
+      if (value == 0) {
+        searchVersion++;
+      } else {
+        bookings = null;
+      }
+    }
   });
+
+  void message(String text) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> save(
+    Future<Reservation> Function() operation, {
+    BookingAction? action,
+  }) async {
+    if (saving) return;
+    setState(() => saving = true);
+    try {
+      final booking = await operation();
+      if (!mounted) return;
+      select(1);
+      message(switch (action) {
+        null => 'Rezerwacja potwierdzona · ${booking.code}',
+        BookingAction.cancel => 'Rezerwacja anulowana.',
+        BookingAction.checkIn => 'Zameldowano w pokoju ${booking.room.number}.',
+        BookingAction.checkOut =>
+          'Wymeldowano z pokoju ${booking.room.number}.',
+      });
+    } on GuestException catch (error) {
+      if (!mounted) return;
+      select(index);
+      message(error.message);
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  Future<void> book(Room room, Stay stay) async {
+    final confirmed = await confirmBooking(context, room, stay);
+    if (!mounted || !confirmed) return;
+    await save(() => guest.reserve(room, stay));
+  }
+
+  Widget guestSection() => IndexedStack(
+    index: index,
+    children: [
+      RoomSearch(
+        repository: guest,
+        version: searchVersion,
+        onBook: saving ? null : book,
+      ),
+      if (index == 1)
+        FutureBuilder<List<Reservation>>(
+          future: bookings ??= guest.bookings(),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (snapshot.hasError) {
+              return Center(child: LoadError(snapshot.error!, () => select(1)));
+            }
+            return MyReservations(
+              bookings: snapshot.requireData,
+              onSearch: () => select(0),
+              onChange: saving
+                  ? null
+                  : (booking, action) => save(
+                      () => guest.change(booking, action),
+                      action: action,
+                    ),
+            );
+          },
+        ),
+    ],
+  );
 
   void cancelReservation(Reservation booking) {
     final today = DateUtils.dateOnly(DateTime.now());
-    final account = widget.account;
-    final changed = account.role == Role.admin
-        ? widget.catalog.cancelAsAdmin(account, booking, today)
-        : widget.catalog.cancel(account.email, booking, today);
+    final changed = widget.catalog.cancelAsAdmin(
+      widget.account,
+      booking,
+      today,
+    );
     setState(() {});
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          changed ? 'Rezerwacja anulowana.' : 'Nie można anulować rezerwacji.',
-        ),
-      ),
+    message(
+      changed ? 'Rezerwacja anulowana.' : 'Nie można anulować rezerwacji.',
     );
   }
 
@@ -70,6 +154,12 @@ class _DashboardState extends State<Dashboard> {
       appBar: AppBar(
         title: Text(widget.account.name),
         actions: [
+          if (widget.account.role == Role.guest)
+            IconButton(
+              tooltip: 'Odśwież',
+              icon: const Icon(Icons.refresh),
+              onPressed: saving ? null : () => select(index),
+            ),
           IconButton(
             tooltip: 'Wyloguj',
             icon: const Icon(Icons.logout),
@@ -77,64 +167,31 @@ class _DashboardState extends State<Dashboard> {
           ),
         ],
       ),
-      body: Row(
+      body: Stack(
         children: [
-          if (wide)
-            NavigationRail(
-              selectedIndex: index,
-              onDestinationSelected: select,
-              labelType: NavigationRailLabelType.all,
-              destinations: [
-                for (var i = 0; i < sections.length; i++)
-                  NavigationRailDestination(
-                    icon: Icon(icons[i]),
-                    label: Text(sections[i]),
-                  ),
-              ],
-            ),
-          Expanded(
-            child: widget.account.role == Role.guest
-                ? IndexedStack(
-                    index: index,
-                    children: [
-                      RoomSearch(
-                        catalog: widget.catalog,
-                        onBook: (room, stay) async {
-                          final confirmed = await confirmBooking(
-                            context,
-                            room,
-                            stay,
-                          );
-                          if (!mounted || !confirmed) return;
-                          final booking = widget.catalog.reserve(
-                            widget.account.email,
-                            room,
-                            stay,
-                          );
-                          setState(() {
-                            if (booking != null) index = 1;
-                          });
-                          if (!context.mounted) return;
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                booking == null
-                                    ? 'Termin jest już zajęty.'
-                                    : 'Rezerwacja potwierdzona · ${booking.code}',
-                              ),
-                            ),
-                          );
-                        },
+          Row(
+            children: [
+              if (wide)
+                NavigationRail(
+                  selectedIndex: index,
+                  onDestinationSelected: select,
+                  labelType: NavigationRailLabelType.all,
+                  destinations: [
+                    for (var i = 0; i < sections.length; i++)
+                      NavigationRailDestination(
+                        icon: Icon(icons[i]),
+                        label: Text(sections[i]),
                       ),
-                      MyReservations(
-                        bookings: widget.catalog.forGuest(widget.account.email),
-                        onSearch: () => select(0),
-                        onCancel: cancelReservation,
-                      ),
-                    ],
-                  )
-                : adminSection(),
+                  ],
+                ),
+              Expanded(
+                child: widget.account.role == Role.guest
+                    ? guestSection()
+                    : adminSection(),
+              ),
+            ],
           ),
+          if (saving) const LinearProgressIndicator(),
         ],
       ),
       bottomNavigationBar: wide

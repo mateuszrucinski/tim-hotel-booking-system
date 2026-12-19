@@ -137,7 +137,7 @@ docker compose up --build
 - API: `http://localhost:8080`
 - **Swagger UI: `http://localhost:8080/swagger-ui.html`** – opis wszystkich endpointów; *Authorize* loguje przez Keycloak, potem *Try it out* wywołuje API z tokenem.
 
-Kontener `web` czeka na gotowość Keycloaka. Nginx serwuje aplikację przez HTTP i przekazuje żądania `/api/` do backendu. Logowanie i rejestracja działają przez Keycloak. Pokoje i rezerwacje we Flutterze nadal korzystają z danych demonstracyjnych.
+Kontener `web` czeka na gotowość Keycloaka. Nginx serwuje aplikację przez HTTP i przekazuje żądania `/api/` do backendu. Logowanie i rejestracja działają przez Keycloak. Panele gościa „Pokoje” i „Moje rezerwacje” pobierają dane z backendu. Panel administratora we Flutterze nadal korzysta z danych demonstracyjnych.
 
 Jeśli port 3000 zajmuje lokalny Flutter, uruchom `WEB_PORT=3001 docker compose up --build` i otwórz [http://localhost:3001](http://localhost:3001). Możesz też zapisać `WEB_PORT=3001` w pliku `.env`. Wybierz port przed pierwszym uruchomieniem. Zmiana portu powoduje odtworzenie lokalnego kontenera Keycloaka i utratę kont dodanych po imporcie.
 
@@ -328,7 +328,7 @@ Do korzystania z funkcjonalności wymagających komunikacji z API konieczne jest
 Przy uruchamianiu przez `flutter run` aplikacja domyślnie działa w trybie demonstracyjnym (formularz i konta z [KONTA.md](client/KONTA.md), bez serwera). W Docker Compose logowanie przez Keycloak jest już włączone. Aby włączyć je także w lokalnym Flutterze, wykonaj poniższe polecenia.
 
 ```bash
-docker compose up -d keycloak         # z katalogu głównego repo
+docker compose up -d keycloak backend   # z katalogu głównego repo
 cd client
 flutter run -d chrome --web-port=3000 --dart-define=AUTH_MODE=keycloak
 ```
@@ -337,10 +337,11 @@ Keycloak dopuszcza powrót na `http://localhost:3000` oraz na adres ustawiony pr
 
 | `--dart-define` | Domyślnie | Opis |
 |---|---|---|
-| `AUTH_MODE` | `demo` | `demo` albo `keycloak` |
+| `AUTH_MODE` | `demo` | Lokalne demo albo `keycloak` z REST API dla gościa |
+| `API_BASE_URL` | `http://localhost:8080/api/` | Adres API wraz z `/api/`. Obraz Docker używa ścieżki `/api/` względem adresu strony. |
 | `KEYCLOAK_ISSUER` | `http://localhost:8180/realms/hotel` | Adres realmu; może być ścieżką względną (wersja za nginx) |
 | `KEYCLOAK_CLIENT_ID` | `hotel-frontend` | Klient w Keycloaku |
 
-**Telefon (Android) z lokalnym Keycloakiem:** przekieruj port, żeby `localhost` w telefonie wskazywał na komputer (`adb reverse tcp:8180 tcp:8180`), i uruchom aplikację z `--dart-define=AUTH_MODE=keycloak`. Po zalogowaniu przeglądarka wraca do aplikacji przez `pl.tim.hotel:/oauth2redirect`. Z wdrożonym serwerem podaj `--dart-define=KEYCLOAK_ISSUER=https://<domena>/auth/realms/hotel`.
+**Telefon (Android) z lokalnym Keycloakiem:** przekieruj porty Keycloaka i API na komputer (`adb reverse tcp:8180 tcp:8180` oraz `adb reverse tcp:8080 tcp:8080`), i uruchom aplikację z `--dart-define=AUTH_MODE=keycloak`. Po zalogowaniu przeglądarka wraca do aplikacji przez `pl.tim.hotel:/oauth2redirect`. Z wdrożonym serwerem podaj `--dart-define=KEYCLOAK_ISSUER=https://<domena>/auth/realms/hotel` i `--dart-define=API_BASE_URL=https://<domena>/api/`.
 
 Plik `client/web/redirect.html` pochodzi z pakietu `oidc` (`example/web/redirect.html`). Przy aktualizacji pakietu skopiuj go ponownie.

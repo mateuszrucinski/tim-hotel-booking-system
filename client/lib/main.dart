@@ -11,11 +11,12 @@ void main() {
   final session = config.authMode == AuthMode.keycloak
       ? KeycloakSession(config)
       : null;
-  runApp(HotelApp(session: session));
+  runApp(HotelApp(session: session, apiBase: config.apiBase));
 }
 
 class HotelApp extends StatelessWidget {
-  const HotelApp({super.key, this.session});
+  const HotelApp({super.key, this.session, this.apiBase});
+  final Uri? apiBase;
 
   /// Sesja Keycloaka; `null` oznacza tryb demonstracyjny.
   final AuthSession? session;
@@ -32,6 +33,6 @@ class HotelApp extends StatelessWidget {
       colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff17584e))
           .copyWith(primary: const Color(0xff154e46)),
     ),
-    home: Welcome(session: session),
+    home: Welcome(session: session, apiBase: apiBase),
   );
 }

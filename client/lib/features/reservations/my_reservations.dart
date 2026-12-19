@@ -11,14 +11,20 @@ Future<bool> confirmBooking(
   BuildContext context,
   Room room,
   Stay stay, {
-  bool cancel = false,
+  BookingAction? action,
+  num? totalPrice,
 }) async {
   return await showDialog<bool>(
         context: context,
         builder: (dialog) => AlertDialog(
-          title: Text(cancel ? 'Anulować rezerwację?' : 'Potwierdź rezerwację'),
+          title: Text(switch (action) {
+            null => 'Potwierdź rezerwację',
+            BookingAction.cancel => 'Anulować rezerwację?',
+            BookingAction.checkIn => 'Zameldować się?',
+            BookingAction.checkOut => 'Wymeldować się?',
+          }),
           content: Text(
-            '${room.type.label} · ${room.number}\n${_dates(context, stay)}\nRazem: ${room.total(stay)} zł',
+            '${room.type.label} · ${room.number}\n${_dates(context, stay)}\nRazem: ${pln(totalPrice ?? room.total(stay))}',
           ),
           actions: [
             TextButton(
@@ -27,7 +33,9 @@ Future<bool> confirmBooking(
             ),
             FilledButton(
               onPressed: () => Navigator.pop(dialog, true),
-              child: Text(cancel ? 'Tak, anuluj' : 'Potwierdź'),
+              child: Text(
+                action == BookingAction.cancel ? 'Tak, anuluj' : 'Potwierdź',
+              ),
             ),
           ],
         ),
@@ -40,11 +48,11 @@ class MyReservations extends StatelessWidget {
     super.key,
     required this.bookings,
     required this.onSearch,
-    required this.onCancel,
+    required this.onChange,
   });
   final List<Reservation> bookings;
   final VoidCallback onSearch;
-  final ValueChanged<Reservation> onCancel;
+  final void Function(Reservation, BookingAction)? onChange;
 
   @override
   Widget build(BuildContext context) {
@@ -107,8 +115,8 @@ class MyReservations extends StatelessWidget {
                         : entry.value)
                   _BookingCard(
                     booking: booking,
-                    period: entry.key,
-                    onCancel: onCancel,
+                    today: today,
+                    onChange: onChange,
                   ),
               ],
           ],
@@ -121,22 +129,24 @@ class MyReservations extends StatelessWidget {
 class _BookingCard extends StatelessWidget {
   const _BookingCard({
     required this.booking,
-    required this.period,
-    required this.onCancel,
+    required this.today,
+    required this.onChange,
   });
   final Reservation booking;
-  final Period period;
-  final ValueChanged<Reservation> onCancel;
+  final DateTime today;
+  final void Function(Reservation, BookingAction)? onChange;
   @override
   Widget build(BuildContext context) {
     final room = booking.room;
     final stay = booking.stay;
     final colors = Theme.of(context).colorScheme;
-    final status = booking.cancelled
-        ? 'Anulowana'
-        : period == Period.history
-        ? 'Zakończona'
-        : 'Potwierdzona';
+    final status = switch (booking.status) {
+      BookingStatus.active =>
+        booking.period(today) == Period.history ? 'Zakończona' : 'Potwierdzona',
+      BookingStatus.cancelled => 'Anulowana',
+      BookingStatus.checkedIn => 'Zameldowano',
+      BookingStatus.checkedOut => 'Wymeldowano',
+    };
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 6),
       color: Colors.white,
@@ -178,32 +188,44 @@ class _BookingCard extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(_dates(context, stay)),
-            Text(room.description),
+            if (room.description.isNotEmpty) Text(room.description),
             const Divider(height: 24),
             Wrap(
               spacing: 18,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
-                  'Razem: ${room.total(stay)} zł',
+                  'Razem: ${pln(booking.totalPrice)}',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
-                if (period != Period.history)
-                  TextButton(
-                    onPressed: () async {
-                      final confirmed = await confirmBooking(
-                        context,
-                        room,
-                        stay,
-                        cancel: true,
-                      );
-                      if (context.mounted && confirmed) onCancel(booking);
-                    },
-                    child: Text(
-                      'Anuluj rezerwację',
-                      style: TextStyle(color: colors.error),
+                for (final action in BookingAction.values)
+                  if (booking.allows(action, today))
+                    TextButton(
+                      onPressed: onChange == null
+                          ? null
+                          : () async {
+                              final confirmed = await confirmBooking(
+                                context,
+                                room,
+                                stay,
+                                action: action,
+                                totalPrice: booking.totalPrice,
+                              );
+                              if (context.mounted && confirmed) {
+                                onChange!(booking, action);
+                              }
+                            },
+                      child: Text(
+                        switch (action) {
+                          BookingAction.cancel => 'Anuluj rezerwację',
+                          BookingAction.checkIn => 'Zamelduj się',
+                          BookingAction.checkOut => 'Wymelduj się',
+                        },
+                        style: action == BookingAction.cancel
+                            ? TextStyle(color: colors.error)
+                            : null,
+                      ),
                     ),
-                  ),
               ],
             ),
           ],
