@@ -54,9 +54,9 @@ Przed zameldowaniem można anulować rezerwację. Zameldowanie jest dostępne od
 
 ### Użytkownicy
 
-W zakładce „Użytkownicy” administrator widzi konta gości i administratorów z Keycloaka, w tym osoby bez rezerwacji. Wpisz imię, nazwisko lub e-mail i opcjonalnie wybierz rolę. „Odśwież użytkowników” pobiera aktualną listę z zachowaniem filtrów. Wyłączone konta mają oznaczenie na karcie.
+W zakładce „Użytkownicy” administrator widzi konta gości i administratorów z Keycloaka, w tym osoby bez rezerwacji. Lista jest tylko do odczytu. Wyszukaj konto po imieniu, nazwisku lub e-mailu i przefiltruj wyniki według roli. „Odśwież użytkowników” pobiera aktualną listę z zachowaniem filtrów. Wyłączone konta mają oznaczenie na karcie.
 
-„Zobacz rezerwacje” wyszukuje pobyty gościa po stałym ID, również po zmianie e-maila. Edytuj pole wyszukiwania lub wyczyść filtry, żeby przeglądać inne rezerwacje. Zmiany kont i ról wykonuje się w Keycloaku.
+„Zobacz rezerwacje” wyszukuje pobyty gościa po stałym ID, również po zmianie e-maila. Edytuj pole wyszukiwania lub wyczyść filtry, żeby przeglądać inne rezerwacje.
 
 | Plik | Rola |
 |---|---|

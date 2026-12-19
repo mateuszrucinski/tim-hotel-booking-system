@@ -63,8 +63,7 @@ Przy wyszukiwaniu i ponownie przy zapisie sprawdzić, czy dla tego samego pokoju
 - [x] **Kalendarz dostępności w edycji pokoju** – miesięczny widok z `GET /api/rooms/{number}/availability`, wyszarzenie zajętych nocy, zmiana miesiąca i odświeżanie bez utraty zmian. Sprawdzono w przeglądarce dla pokoju 102.
 - [x] **Rezerwacje** – lista wszystkich pobytów, wyszukiwanie po e-mailu gościa, kodzie lub numerze pokoju, filtry po dniach pobytu i statusie, szczegóły oraz anulowanie po potwierdzeniu.
 - [ ] Uzgodnić możliwość zmiany terminu istniejącej rezerwacji przez administratora.
-- [x] **Użytkownicy** – lista kont demonstracyjnych i zarejestrowanych gości, wyszukiwanie po imieniu, nazwisku lub e-mailu, filtr roli i przejście do rezerwacji wybranego gościa.
-- [x] Backend udostępnia odczyt profili, ról i stanu konta. Edycja, zmiana ról i blokowanie kont pozostają w Keycloaku.
+- [x] **Użytkownicy** – lista kont gości i administratorów tylko do odczytu, podgląd roli i stanu konta, wyszukiwanie po imieniu, nazwisku lub e-mailu, filtr roli i przejście do rezerwacji wybranego gościa.
 
 ## 5. Podłączanie backendu
 
@@ -76,7 +75,7 @@ Ustalenia można prowadzić równolegle z pierwszym demo. Podłączać kolejne f
 | Pokoje | Uzgodnić parametry dat, typu i cen, format odpowiedzi, walutę oraz sposób zwracania kosztu pobytu. |
 | Rezerwacje | Uzgodnić tworzenie, listę własnych pobytów, szczegóły, anulowanie, check-in i check-out. Potwierdzić nazwy statusów, format dat, strefę czasową hotelu i odpowiedź przy konflikcie terminu. |
 | WebSocket | Ustalić adres, protokół, uwierzytelnianie sesji na web i mobile, zakres subskrypcji oraz format zdarzeń emitowanych po zatwierdzeniu zmian przez serwer. |
-| Administrator | Ustalić operacje i uprawnienia dla pokoi, użytkowników i rezerwacji oraz format list i błędów. |
+| Administrator | Zarządzanie pokojami i rezerwacjami oraz odczyt listy użytkowników. Ustalić format list i błędów. |
 
 - [x] **Sesja przez Keycloak** – `--dart-define=AUTH_MODE=keycloak` (domyślnie `demo`). Logowanie i rejestracja (`prompt=create`) na stronie Keycloaka (pakiet `oidc`, Authorization Code + PKCE), rola z `realm_access.roles` w access tokenie, sesja przywracana po odświeżeniu, wylogowanie kończy sesję w Keycloaku. Realm `hotel`, klient `hotel-frontend`, adresy powrotu: web `<adres>/redirect.html`, mobile `pl.tim.hotel:/oauth2redirect`. Sprawdzone w przeglądarce z lokalnym Keycloakiem i backendem; na telefonie jeszcze nie.
 - [x] **Flutter Web w lokalnym Docker Compose** – nginx serwuje aplikację na porcie `WEB_PORT` (domyślnie 3000) i przekazuje `/api/` do backendu. Na porcie 3001 sprawdzono logowanie przez Keycloak, powrót do panelu gościa i otwarcie formularza rejestracji.

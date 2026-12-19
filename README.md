@@ -2,7 +2,7 @@
 
 ## Opis projektu
 
-Aplikacja umożliwia klientom hotelu założenie konta i przeglądanie dostępnych pokoi z filtrowaniem po typie pokoju i przedziale cenowym. Klient może zarezerwować wybrany pokój na określony termin, sprawdzić swoje rezerwacje, zrobić zameldowanie i wymeldowanie (check-in/check-out) oraz anulować rezerwację. System pilnuje stanu pokoi (dostępny, zarezerwowany, zajęty), żeby nie dało się zarezerwować tego samego pokoju dwa razy w tym samym terminie. Administrator może dodawać, edytować i usuwać pokoje oraz zarządzać użytkownikami i rezerwacjami.
+Aplikacja umożliwia klientom hotelu założenie konta i przeglądanie dostępnych pokoi z filtrowaniem po typie pokoju i przedziale cenowym. Klient może zarezerwować wybrany pokój na określony termin, sprawdzić swoje rezerwacje, zrobić zameldowanie i wymeldowanie (check-in/check-out) oraz anulować rezerwację. System pilnuje stanu pokoi (dostępny, zarezerwowany, zajęty), żeby nie dało się zarezerwować tego samego pokoju dwa razy w tym samym terminie. Administrator może dodawać, edytować i usuwać pokoje oraz zarządzać rezerwacjami i przeglądać listę użytkowników.
 
 ## Stack technologiczny
 
@@ -86,7 +86,7 @@ W katalogu `hotel-booking-system-production/` leży wcześniejszy projekt, na kt
 
 1. **Rezerwacja na termin.** Wzorzec ma tylko jeden globalny stan pokoju (`RoomState`), bez dat. Trzeba dodać `startDate` / `endDate` w rezerwacji i sprawdzać nakładanie się terminów (zapytanie w repozytorium + walidacja w serwisie, najlepiej też ograniczenie w bazie), żeby nie dało się zarezerwować tego samego pokoju dwa razy w tym samym terminie.
 2. **Anulowanie rezerwacji przez klienta.** Teraz usuwać rezerwacje może tylko admin. Lepiej dodać status rezerwacji (np. `ACTIVE`, `CANCELLED`, `CHECKED_IN`, `CHECKED_OUT`) zamiast fizycznego usuwania.
-3. **Pełne REST API dla aplikacji mobilnej.** Dziś logika jest wołana bezpośrednio z widoków Vaadina. Potrzebujemy endpointów m.in. do: filtrowania pokoi, rezerwacji, „moich rezerwacji”, check-in/out, anulowania, CRUD pokoi i zarządzania użytkownikami / rezerwacjami (admin). Do tego DTO zamiast zwracania encji i globalny `@ControllerAdvice` do obsługi błędów (np. `RoomNotFoundException` → 404).
+3. **Pełne REST API dla aplikacji mobilnej.** Dziś logika jest wołana bezpośrednio z widoków Vaadina. Potrzebujemy endpointów m.in. do: filtrowania pokoi, rezerwacji, „moich rezerwacji”, check-in/out, anulowania, CRUD pokoi, przeglądania użytkowników i zarządzania rezerwacjami (admin). Do tego DTO zamiast zwracania encji i globalny `@ControllerAdvice` do obsługi błędów (np. `RoomNotFoundException` → 404).
 4. **Integracja z Keycloakiem.** Realm, klient dla aplikacji Flutter, role `GUEST` / `ADMIN`, konfiguracja `spring-boot-starter-oauth2-resource-server`.
 5. **Spójność stanu pokoju.** Zmiany stanu pokoju i rezerwacji powinny dziać się w jednej transakcji w serwisie, a nie w widoku (dziś np. check-in zmienia stan pokoju w `ReservationRoomDetailsView`).
 6. **Rest Repositories (Spring Data REST)** są w naszym stacku. Można ich użyć do prostego CRUD-a admina, a logikę rezerwacji zostawić w zwykłych kontrolerach.
