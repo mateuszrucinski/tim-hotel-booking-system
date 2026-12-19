@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/admin_rooms_repository.dart';
 import '../../data/hotel_api.dart';
 import '../rooms/catalog.dart';
+import 'room_calendar.dart';
 
 class RoomFormScreen extends StatelessWidget {
   const RoomFormScreen({
@@ -61,6 +62,10 @@ class RoomFormScreen extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (room != null) ...[
+                    const SizedBox(height: 16),
+                    RoomCalendar(room: room, repository: repository),
+                  ],
                 ],
               ),
             ),

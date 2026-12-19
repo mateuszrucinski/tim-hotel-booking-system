@@ -29,6 +29,8 @@ Listy odświeżają się po wejściu w zakładkę i przyciskiem „Odśwież”.
 
 Zaloguj się jako administrator i otwórz „Pokoje”. Lista obejmuje wszystkie pokoje. Dostępność na dziś pochodzi z osobnego zapytania o najbliższą noc. Filtry numeru i typu działają na pobranej liście. Formularz API wymaga numeru od 1 do 9999, typu, ceny od 1 do 100 000 zł i opisu do 200 znaków. Cenę możesz wpisać z przecinkiem lub kropką.
 
+Pod formularzem edycji pokoju znajduje się miesięczny kalendarz dostępności. Szare, przekreślone daty oznaczają zajęte noce, a zielone oznaczają wolne. Ramka wyróżnia dzisiejszą datę. Noc w dniu wyjazdu pozostaje wolna, jeśli nie zaczyna się wtedy kolejny pobyt. Strzałkami zmienisz miesiąc. Przycisk „Odśwież dostępność” ponawia odczyt bez utraty zmian w formularzu.
+
 Po zapisaniu zmian odśwież „Pokoje” na koncie gościa, żeby sprawdzić nową ofertę. Usunięcie pokoju z aktywną rezerwacją lub trwającym pobytem jest zablokowane.
 
 ### Rezerwacje administratora

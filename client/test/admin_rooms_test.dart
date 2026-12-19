@@ -31,6 +31,7 @@ void main() {
     await tap(find.text('Dodaj pokój'));
     expect(find.byType(RoomFormScreen), findsOneWidget);
     expect(find.text('Nowy pokój'), findsOneWidget);
+    expect(find.text('Dostępność pokoju'), findsNothing);
     expect(find.byType(AlertDialog), findsNothing);
     final inputs = find.byType(TextFormField);
     await tester.enterText(inputs.first, '90');
@@ -40,6 +41,7 @@ void main() {
     await tap(find.byTooltip('Edytuj pokój 90'));
     expect(find.byType(RoomFormScreen), findsOneWidget);
     expect(find.text('Edycja pokoju 90'), findsOneWidget);
+    expect(find.text('Dostępność pokoju'), findsOneWidget);
     expect(find.byType(AlertDialog), findsNothing);
     expect(tester.widget<TextFormField>(inputs.first).initialValue, '90');
     expect(

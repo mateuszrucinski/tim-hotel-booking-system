@@ -6,6 +6,7 @@ typedef RoomInventory = ({List<Room> rooms, Set<int> available});
 abstract interface class AdminRoomsRepository {
   bool get requiresDescription;
   Future<RoomInventory> load(Stay night);
+  Future<Set<DateTime>> occupiedNights(Room room, Stay window);
   Future<Room> save(Room room, {Room? original});
   Future<void> remove(Room room);
 }
@@ -28,6 +29,29 @@ class ApiAdminRoomsRepository implements AdminRoomsRepository {
       rooms: lists.first,
       available: {for (final room in lists.last) room.number},
     );
+  }
+
+  @override
+  Future<Set<DateTime>> occupiedNights(Room room, Stay window) {
+    final from = apiDate(window.start);
+    final to = apiDate(window.end);
+    return api.request('rooms/${room.number}/availability', (data) {
+      final response = data as JsonObject;
+      if (response['roomNumber'] != room.number ||
+          response['from'] != from ||
+          response['to'] != to) {
+        throw const FormatException('Inny pokój lub zakres dat');
+      }
+      return (response['occupiedNights'] as List).cast<String>().map((value) {
+        final date = DateTime.parse(value);
+        if (apiDate(date) != value ||
+            date.isBefore(window.start) ||
+            !date.isBefore(window.end)) {
+          throw const FormatException('Nieprawidłowa data zajętej nocy');
+        }
+        return date;
+      }).toSet();
+    }, query: {'from': from, 'to': to});
   }
 
   @override
@@ -68,6 +92,18 @@ class DemoAdminRoomsRepository implements AdminRoomsRepository {
         if (catalog.available(r, night)) r.number,
     },
   );
+
+  @override
+  Future<Set<DateTime>> occupiedNights(Room room, Stay window) async {
+    final occupied = <DateTime>{};
+    var day = window.start;
+    while (day.isBefore(window.end)) {
+      final next = DateTime(day.year, day.month, day.day + 1);
+      if (!catalog.available(room, Stay(day, next))) occupied.add(day);
+      day = next;
+    }
+    return occupied;
+  }
 
   @override
   Future<Room> save(Room room, {Room? original}) async {

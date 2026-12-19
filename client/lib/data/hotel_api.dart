@@ -16,9 +16,11 @@ const apiRoomTypes = {
 RoomType roomTypeFromApi(Object? value) =>
     apiRoomTypes.keys.firstWhere((type) => apiRoomTypes[type] == value);
 
+String apiDate(DateTime date) => date.toIso8601String().split('T').first;
+
 Map<String, String> stayDates(Stay stay) => {
-  'checkIn': stay.start.toIso8601String().split('T').first,
-  'checkOut': stay.end.toIso8601String().split('T').first,
+  'checkIn': apiDate(stay.start),
+  'checkOut': apiDate(stay.end),
 };
 
 Room roomFromApi(JsonObject data) => Room(
