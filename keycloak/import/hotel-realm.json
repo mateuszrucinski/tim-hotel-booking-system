@@ -96,6 +96,7 @@
   ],
   "users": [
     {
+      "id": "a0000000-0000-4000-8000-000000000001",
       "username": "anna@example.com",
       "email": "anna@example.com",
       "firstName": "Anna",
@@ -106,6 +107,7 @@
       "realmRoles": ["default-roles-hotel"]
     },
     {
+      "id": "a0000000-0000-4000-8000-000000000002",
       "username": "jan@example.com",
       "email": "jan@example.com",
       "firstName": "Jan",
@@ -116,6 +118,7 @@
       "realmRoles": ["default-roles-hotel"]
     },
     {
+      "id": "a0000000-0000-4000-8000-000000000003",
       "username": "admin@example.com",
       "email": "admin@example.com",
       "firstName": "Maria",

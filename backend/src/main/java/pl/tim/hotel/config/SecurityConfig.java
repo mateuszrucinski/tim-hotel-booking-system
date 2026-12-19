@@ -14,6 +14,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import pl.tim.hotel.error.SecurityProblemHandler;
 import pl.tim.hotel.security.KeycloakRoleConverter;
 
 import java.util.List;
@@ -32,7 +33,8 @@ import java.util.List;
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain apiSecurity(HttpSecurity http, CorsConfigurationSource corsConfigurationSource) throws Exception {
+    SecurityFilterChain apiSecurity(HttpSecurity http, CorsConfigurationSource corsConfigurationSource,
+                                    SecurityProblemHandler problemHandler) throws Exception {
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 // Token w nagłówku zamiast ciasteczka sesji => CSRF nie dotyczy, sesja niepotrzebna.
@@ -41,12 +43,23 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                        // Opis API i Swagger UI są publiczne; samo wywołanie endpointów wymaga tokena.
+                        .requestMatchers("/v3/api-docs", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                        .requestMatchers("/api/**").authenticated()
+                        // /api/me działa dla każdego zalogowanego, żeby aplikacja mogła sprawdzić, kim jest użytkownik.
+                        .requestMatchers("/api/me").authenticated()
+                        // Reszta API tylko dla kont z rolą hotelową (konto bez roli dostaje 403).
+                        .requestMatchers("/api/**").hasAnyRole("GUEST", "ADMIN")
                         .anyRequest().denyAll()
                 )
                 .oauth2ResourceServer(oauth2 -> oauth2
-                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())));
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()))
+                        .authenticationEntryPoint(problemHandler)
+                        .accessDeniedHandler(problemHandler))
+                // 401/403 w formacie problem+json także dla żądań bez nagłówka Authorization.
+                .exceptionHandling(errors -> errors
+                        .authenticationEntryPoint(problemHandler)
+                        .accessDeniedHandler(problemHandler));
 
         return http.build();
     }

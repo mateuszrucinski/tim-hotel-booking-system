@@ -1,0 +1,113 @@
+package pl.tim.hotel.room;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import pl.tim.hotel.error.ApiException;
+import pl.tim.hotel.reservation.InMemoryReservationRepository;
+import pl.tim.hotel.reservation.ReservationService;
+
+import java.math.BigDecimal;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static pl.tim.hotel.support.Fixtures.ANNA;
+import static pl.tim.hotel.support.Fixtures.CLOCK;
+import static pl.tim.hotel.support.Fixtures.DOUBLE_201;
+import static pl.tim.hotel.support.Fixtures.SINGLE_101;
+import static pl.tim.hotel.support.Fixtures.SUITE_301;
+import static pl.tim.hotel.support.Fixtures.day;
+
+class RoomServiceTest {
+
+    private InMemoryRoomRepository roomRepository;
+    private RoomService rooms;
+    private ReservationService reservations;
+
+    @BeforeEach
+    void setUp() {
+        roomRepository = new InMemoryRoomRepository();
+        InMemoryReservationRepository reservationRepository = new InMemoryReservationRepository();
+        rooms = new RoomService(roomRepository, reservationRepository);
+        reservations = new ReservationService(reservationRepository, roomRepository, CLOCK);
+        roomRepository.save(SUITE_301);
+        roomRepository.save(SINGLE_101);
+        roomRepository.save(DOUBLE_201);
+    }
+
+    @Test
+    void withoutFiltersReturnsAllRoomsSortedByNumber() {
+        assertThat(rooms.search(RoomSearch.all())).extracting(Room::number).containsExactly(101, 201, 301);
+    }
+
+    @Test
+    void filtersByTypeAndPriceRange() {
+        assertThat(rooms.search(new RoomSearch(null, null, RoomType.DOUBLE, null, null)))
+                .extracting(Room::number).containsExactly(201);
+        assertThat(rooms.search(new RoomSearch(null, null, null, BigDecimal.valueOf(200), BigDecimal.valueOf(480))))
+                .extracting(Room::number).containsExactly(201, 301);
+    }
+
+    @Test
+    void stayHidesRoomsBookedInOverlappingTerm() {
+        reservations.create(ANNA, 201, day(2), day(5));
+
+        assertThat(rooms.search(new RoomSearch(day(4), day(6), null, null, null)))
+                .extracting(Room::number).containsExactly(101, 301);
+    }
+
+    @Test
+    void checkOutDayCanBeNextGuestsCheckInDay() {
+        reservations.create(ANNA, 201, day(2), day(5));
+
+        assertThat(rooms.search(new RoomSearch(day(5), day(7), null, null, null)))
+                .extracting(Room::number).contains(201);
+        assertThat(rooms.search(new RoomSearch(day(0), day(2), null, null, null)))
+                .extracting(Room::number).contains(201);
+    }
+
+    @Test
+    void cancelledReservationDoesNotBlockRoom() {
+        String code = reservations.create(ANNA, 201, day(2), day(5)).code();
+        reservations.cancel(code, ANNA);
+
+        assertThat(rooms.search(new RoomSearch(day(3), day(4), null, null, null)))
+                .extracting(Room::number).contains(201);
+    }
+
+    @Test
+    void rejectsIncompleteOrInvalidFilters() {
+        assertCode(() -> rooms.search(new RoomSearch(day(1), null, null, null, null)), "STAY_INCOMPLETE");
+        assertCode(() -> rooms.search(new RoomSearch(day(3), day(3), null, null, null)), "STAY_INVALID");
+        assertCode(() -> rooms.search(new RoomSearch(day(1), day(40), null, null, null)), "STAY_TOO_LONG");
+        assertCode(() -> rooms.search(new RoomSearch(null, null, null, BigDecimal.TEN, BigDecimal.ONE)),
+                "PRICE_RANGE_INVALID");
+    }
+
+    @Test
+    void createRejectsDuplicateNumber() {
+        assertCode(() -> rooms.create(new Room(101, RoomType.SUITE, BigDecimal.TEN, "x")), "ROOM_NUMBER_TAKEN");
+    }
+
+    @Test
+    void updateKeepsNumberAndChangesDetails() {
+        Room updated = rooms.update(101, RoomType.DOUBLE, BigDecimal.valueOf(250), "Nowy opis");
+
+        assertThat(updated).isEqualTo(new Room(101, RoomType.DOUBLE, BigDecimal.valueOf(250), "Nowy opis"));
+        assertThat(rooms.get(101)).isEqualTo(updated);
+        assertCode(() -> rooms.update(999, RoomType.DOUBLE, BigDecimal.TEN, "x"), "ROOM_NOT_FOUND");
+    }
+
+    @Test
+    void deleteIsBlockedByActiveReservationButNotByCancelledOne() {
+        String code = reservations.create(ANNA, 201, day(2), day(5)).code();
+        assertCode(() -> rooms.delete(201), "ROOM_HAS_RESERVATIONS");
+
+        reservations.cancel(code, ANNA);
+        rooms.delete(201);
+        assertThat(roomRepository.existsByNumber(201)).isFalse();
+    }
+
+    private static void assertCode(org.assertj.core.api.ThrowableAssert.ThrowingCallable call, String code) {
+        assertThatThrownBy(call).isInstanceOf(ApiException.class).extracting("code").isEqualTo(code);
+    }
+}

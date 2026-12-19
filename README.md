@@ -120,7 +120,9 @@ Docelowy backend to Spring Boot 4.2 (Java 21) w `backend/`, bez UI. Działa jako
 4. Backend sprawdza podpis tokena kluczem publicznym Keycloaka (JWKS), wystawcę (`iss`), odbiorcę (`aud = hotel-api`) i ważność. Potem `KeycloakRoleConverter` zamienia role realmu `GUEST` / `ADMIN` na `ROLE_GUEST` / `ROLE_ADMIN`, więc działają `hasRole('ADMIN')` i `@PreAuthorize`.
 5. Użytkownika identyfikuje claim `sub` (stałe ID z Keycloaka). Po nim wiążemy rezerwacje z gościem.
 
-Realm `hotel` jest w repo ([`keycloak/import/hotel-realm.json`](keycloak/import/hotel-realm.json)) i importuje się sam przy starcie kontenera. Zawiera role `GUEST` i `ADMIN` (nowe konta dostają `GUEST`), klientów `hotel-frontend` (aplikacja) i `hotel-dev` (tylko do testów z curl/Postmana) oraz konta z [client/KONTA.md](client/KONTA.md) (`anna@example.com`, `jan@example.com`, `admin@example.com`, hasło `demo123`).
+Realm `hotel` jest w repo ([`keycloak/import/hotel-realm.json`](keycloak/import/hotel-realm.json)) i importuje się sam przy starcie kontenera. Zawiera role `GUEST` i `ADMIN` (nowe konta dostają `GUEST`), klientów `hotel-frontend` (aplikacja) i `hotel-dev` (tylko do testów z curl/Postmana) oraz konta z [client/KONTA.md](client/KONTA.md) (`anna@example.com`, `jan@example.com`, `admin@example.com`, hasło `demo123`). Konta mają w realmie stałe ID, żeby przykładowe rezerwacje w backendzie należały do Anny i Jana.
+
+Po zmianie pliku realmu Keycloak trzeba utworzyć od nowa (`docker compose up -d --force-recreate keycloak`), bo istniejącego realmu import nie nadpisuje.
 
 ### Uruchomienie
 
@@ -143,18 +145,66 @@ cd backend
 
 Testy backendu nie wymagają Keycloaka: `cd backend && ./mvnw test`.
 
+### REST API
+
+Pełny opis (pola, przykłady, kody błędów) jest w formacie OpenAPI 3 pod `/v3/api-docs` i w Swagger UI (`/swagger-ui.html`). Skrót:
+
+| Metoda i adres | Kto | Co robi |
+|---|---|---|
+| `GET /api/me` | każdy zalogowany | dane z tokena i role |
+| `GET /api/rooms?checkIn=&checkOut=&type=&minPrice=&maxPrice=` | GUEST, ADMIN | pokoje; z terminem tylko wolne przez cały pobyt |
+| `GET /api/rooms/{number}` | GUEST, ADMIN | jeden pokój |
+| `GET /api/reservations` | GUEST, ADMIN | moje rezerwacje |
+| `POST /api/reservations` | GUEST, ADMIN | rezerwacja `{roomNumber, checkIn, checkOut}` → `201` + `Location` |
+| `GET /api/reservations/{code}` | właściciel, ADMIN | jedna rezerwacja (cudza daje `404`) |
+| `POST /api/reservations/{code}/cancel` | właściciel, ADMIN | anulowanie przed zameldowaniem |
+| `POST /api/reservations/{code}/check-in` | właściciel, ADMIN | zameldowanie, od dnia przyjazdu do dnia przed wyjazdem |
+| `POST /api/reservations/{code}/check-out` | właściciel, ADMIN | wymeldowanie zameldowanego gościa |
+| `GET /api/admin/reservations?status=&roomNumber=` | ADMIN | wszystkie rezerwacje |
+| `POST /api/admin/rooms`, `PUT`/`DELETE /api/admin/rooms/{number}` | ADMIN | dodawanie, edycja, usuwanie pokoi |
+
+Stany rezerwacji: `ACTIVE → CHECKED_IN → CHECKED_OUT` albo `ACTIVE → CANCELLED`. Daty w formacie `RRRR-MM-DD`; `checkOut` to dzień wyjazdu, więc tego dnia pokój może zarezerwować kolejny gość. Cena (`pricePerNight`, `totalPrice`) w PLN; kwota rezerwacji nie zmienia się po zmianie cennika.
+
+**Błędy** mają zawsze ten sam format (`application/problem+json`), także `401` i `403`:
+
+```json
+{
+  "status": 409,
+  "title": "Konflikt",
+  "detail": "Pokój 201 jest już zajęty w wybranym terminie.",
+  "code": "ROOM_UNAVAILABLE",
+  "instance": "/api/reservations"
+}
+```
+
+`detail` można pokazać użytkownikowi, `code` służy do obsługi w kodzie aplikacji. Przy błędach walidacji (`code: VALIDATION_FAILED`) jest też `errors` z komunikatem dla każdego pola, np. `{"checkIn": "Podaj datę przyjazdu."}`.
+
 ### Sprawdzenie z curl
 
 ```bash
 TOKEN=$(curl -s -d client_id=hotel-dev -d grant_type=password \
-  -d username=admin@example.com -d password=demo123 \
+  -d username=anna@example.com -d password=demo123 \
   http://localhost:8180/realms/hotel/protocol/openid-connect/token | jq -r .access_token)
 
-curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/me          # dane z tokena i role
-curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/admin/ping  # 200 dla ADMIN, 403 dla GUEST
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/me
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/reservations
+curl -H "Authorization: Bearer $TOKEN" "http://localhost:8080/api/rooms?checkIn=2027-03-01&checkOut=2027-03-04"
+curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"roomNumber": 201, "checkIn": "2027-03-01", "checkOut": "2027-03-04"}' \
+  http://localhost:8080/api/reservations
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/admin/reservations   # 403 – Anna nie jest adminem
 ```
 
 Bez tokena API zwraca `401`, z tokenem bez wymaganej roli `403`.
+
+### Dane: pamięć dziś, baza danych później
+
+Pokoje i rezerwacje są na razie **w pamięci** – znikają po restarcie, a przy starcie backend wczytuje te same przykładowe dane co tryb demonstracyjny aplikacji Flutter. Logika (wolne terminy, kto co może, zmiany stanu) jest w serwisach `RoomService` i `ReservationService` i nie zależy od sposobu przechowywania. Serwisy korzystają tylko z interfejsów:
+
+- [`RoomRepository`](backend/src/main/java/pl/tim/hotel/room/RoomRepository.java) – pokoje,
+- [`ReservationRepository`](backend/src/main/java/pl/tim/hotel/reservation/ReservationRepository.java) – rezerwacje.
+
+Żeby przejść na PostgreSQL, wystarczy dopisać ich implementacje (encje JPA, repozytoria Spring Data, migracje Flyway) i ustawić `APP_STORAGE` na inną wartość niż `memory` – wtedy wersje w pamięci (`InMemory…Repository`) się wyłączą, a serwisy, kontrolery i testy API zostaną bez zmian. Przy bazie warto, żeby zapis rezerwacji był w transakcji z blokadą albo ograniczeniem w bazie, które nie dopuści dwóch nakładających się rezerwacji tego samego pokoju.
 
 ### Konfiguracja (zmienne środowiskowe backendu)
 
@@ -164,6 +214,9 @@ Bez tokena API zwraca `401`, z tokenem bez wymaganej roli `403`.
 | `KEYCLOAK_JWK_SET_URI` | `<issuer>/protocol/openid-connect/certs` | Skąd pobrać klucze publiczne. W Dockerze adres wewnętrzny `http://keycloak:8080/...`. |
 | `KEYCLOAK_AUDIENCE` | `hotel-api` | Wymagany odbiorca tokena. |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:3000` | Adresy frontendu (lista po przecinku). |
+| `APP_STORAGE` | `memory` | Gdzie są pokoje i rezerwacje; `memory` = w pamięci. |
+| `APP_DEMO_DATA` | `true` | Przykładowe pokoje i rezerwacje przy starcie. |
+| `API_DOCS_ENABLED` | `true` | Swagger UI i `/v3/api-docs` (na serwerze wyłączone). |
 
 Na serwerze te wartości ustawia `docker-compose.prod.yml` na podstawie `PUBLIC_URL` (patrz [Wdrożenie na serwer](#wdrożenie-na-serwer)).
 

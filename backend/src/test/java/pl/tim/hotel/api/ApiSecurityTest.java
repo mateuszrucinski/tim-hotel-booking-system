@@ -3,40 +3,32 @@ package pl.tim.hotel.api;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.context.annotation.Import;
-import org.springframework.security.oauth2.jwt.BadJwtException;
-import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import pl.tim.hotel.config.SecurityConfig;
+import pl.tim.hotel.support.ApiTest;
+import pl.tim.hotel.support.TestTokens;
 
-import java.time.Instant;
-import java.util.List;
-import java.util.Map;
-
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.BDDMockito.given;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static pl.tim.hotel.support.TestTokens.ADMIN;
+import static pl.tim.hotel.support.TestTokens.ANNA;
+import static pl.tim.hotel.support.TestTokens.NO_ROLES;
+import static pl.tim.hotel.support.TestTokens.as;
 
 /**
- * Sprawdza cały łańcuch: nagłówek Bearer → JwtDecoder → KeycloakRoleConverter → reguły dostępu.
- * Podmieniamy tylko JwtDecoder (żeby nie potrzebować działającego Keycloaka), a resztę
- * konfiguracji bezpieczeństwa testujemy w wersji produkcyjnej.
+ * Sprawdza cały łańcuch: nagłówek Bearer → JwtDecoder → KeycloakRoleConverter → reguły dostępu
+ * → odpowiedź błędu. Podmieniamy tylko JwtDecoder (żeby nie potrzebować działającego Keycloaka).
  */
-@WebMvcTest(controllers = {CurrentUserController.class, AdminController.class},
-        properties = "app.cors.allowed-origins=http://localhost:3000")
-@Import(SecurityConfig.class)
+@ApiTest
 class ApiSecurityTest {
-
-    private static final String GUEST_TOKEN = "guest-token";
-    private static final String ADMIN_TOKEN = "admin-token";
-    private static final String NO_ROLES_TOKEN = "no-roles-token";
 
     @Autowired
     private MockMvc mockMvc;
@@ -46,72 +38,84 @@ class ApiSecurityTest {
 
     @BeforeEach
     void setUpTokens() {
-        Map<String, Jwt> tokens = Map.of(
-                GUEST_TOKEN, keycloakToken(GUEST_TOKEN, "f3a1c2d4-guest", "anna@example.com",
-                        List.of("default-roles-hotel", "offline_access", "uma_authorization", "GUEST")),
-                ADMIN_TOKEN, keycloakToken(ADMIN_TOKEN, "9b7e5a10-admin", "admin@example.com",
-                        List.of("ADMIN")),
-                NO_ROLES_TOKEN, keycloakToken(NO_ROLES_TOKEN, "00000000-none", "nobody@example.com",
-                        List.of("offline_access")));
-
-        given(jwtDecoder.decode(anyString())).willAnswer(invocation -> {
-            Jwt jwt = tokens.get(invocation.<String>getArgument(0));
-            if (jwt == null) {
-                throw new BadJwtException("invalid token");
-            }
-            return jwt;
-        });
+        TestTokens.register(jwtDecoder);
     }
 
     @Test
-    void meWithoutTokenReturns401() throws Exception {
-        mockMvc.perform(get("/api/me"))
+    void withoutTokenReturns401ProblemWithBearerChallenge() throws Exception {
+        mockMvc.perform(get("/api/rooms"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(header().exists("WWW-Authenticate"));
+                .andExpect(header().string("WWW-Authenticate", containsString("Bearer")))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"))
+                .andExpect(jsonPath("$.instance").value("/api/rooms"));
     }
 
     @Test
-    void meWithInvalidTokenReturns401() throws Exception {
-        mockMvc.perform(get("/api/me").header("Authorization", "Bearer forged"))
-                .andExpect(status().isUnauthorized());
+    void invalidTokenReturns401WithInvalidTokenError() throws Exception {
+        mockMvc.perform(as("forged", get("/api/me")))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string("WWW-Authenticate", containsString("invalid_token")))
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
     }
 
     @Test
     void meReturnsGuestIdentityAndMappedRole() throws Exception {
-        mockMvc.perform(get("/api/me").header("Authorization", "Bearer " + GUEST_TOKEN))
+        mockMvc.perform(as(ANNA, get("/api/me")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value("f3a1c2d4-guest"))
+                .andExpect(jsonPath("$.id").value("anna-id"))
                 .andExpect(jsonPath("$.username").value("anna@example.com"))
                 .andExpect(jsonPath("$.email").value("anna@example.com"))
-                .andExpect(jsonPath("$.roles").value(org.hamcrest.Matchers.contains("ROLE_GUEST")));
+                .andExpect(jsonPath("$.name").value("Anna Kowalska"))
+                .andExpect(jsonPath("$.roles").value(contains("ROLE_GUEST")));
     }
 
     @Test
-    void adminEndpointForbiddenForGuest() throws Exception {
-        mockMvc.perform(get("/api/admin/ping").header("Authorization", "Bearer " + GUEST_TOKEN))
-                .andExpect(status().isForbidden());
-    }
-
-    @Test
-    void adminEndpointForbiddenWithoutHotelRole() throws Exception {
-        mockMvc.perform(get("/api/admin/ping").header("Authorization", "Bearer " + NO_ROLES_TOKEN))
-                .andExpect(status().isForbidden());
-    }
-
-    @Test
-    void adminEndpointAllowedForAdmin() throws Exception {
-        mockMvc.perform(get("/api/admin/ping").header("Authorization", "Bearer " + ADMIN_TOKEN))
+    void accountWithoutHotelRoleCanAskWhoItIsButNothingElse() throws Exception {
+        mockMvc.perform(as(NO_ROLES, get("/api/me")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("ok"))
-                .andExpect(jsonPath("$.adminId").value("9b7e5a10-admin"));
+                .andExpect(jsonPath("$.roles").isEmpty());
+        mockMvc.perform(as(NO_ROLES, get("/api/rooms")))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void adminEndpointsForbiddenForGuest() throws Exception {
+        mockMvc.perform(as(ANNA, get("/api/admin/reservations")))
+                .andExpect(status().isForbidden())
+                .andExpect(header().string("WWW-Authenticate", containsString("insufficient_scope")))
+                .andExpect(jsonPath("$.title").value("Brak uprawnień"))
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void adminEndpointsAllowedForAdmin() throws Exception {
+        mockMvc.perform(as(ADMIN, get("/api/admin/reservations")))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void unknownApiPathReturns404Problem() throws Exception {
+        mockMvc.perform(as(ANNA, get("/api/nie-ma-takiego")))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("ENDPOINT_NOT_FOUND"));
+    }
+
+    @Test
+    void pathsOutsideApiAreDenied() throws Exception {
+        mockMvc.perform(as(ADMIN, get("/cokolwiek")))
+                .andExpect(status().isForbidden());
     }
 
     @Test
     void corsPreflightFromFlutterWebIsAllowed() throws Exception {
-        mockMvc.perform(options("/api/me")
+        mockMvc.perform(options("/api/reservations")
                         .header("Origin", "http://localhost:3000")
-                        .header("Access-Control-Request-Method", "GET")
-                        .header("Access-Control-Request-Headers", "Authorization"))
+                        .header("Access-Control-Request-Method", "POST")
+                        .header("Access-Control-Request-Headers", "Authorization, Content-Type"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:3000"));
     }
@@ -122,19 +126,5 @@ class ApiSecurityTest {
                         .header("Origin", "http://evil.example")
                         .header("Access-Control-Request-Method", "GET"))
                 .andExpect(status().isForbidden());
-    }
-
-    private static Jwt keycloakToken(String value, String sub, String username, List<String> realmRoles) {
-        return Jwt.withTokenValue(value)
-                .header("alg", "RS256")
-                .issuer("http://localhost:8180/realms/hotel")
-                .audience(List.of("hotel-api"))
-                .subject(sub)
-                .claim("preferred_username", username)
-                .claim("email", username)
-                .claim("realm_access", Map.of("roles", realmRoles))
-                .issuedAt(Instant.now())
-                .expiresAt(Instant.now().plusSeconds(300))
-                .build();
     }
 }
