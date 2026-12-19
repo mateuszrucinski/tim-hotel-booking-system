@@ -107,6 +107,40 @@ class RoomServiceTest {
         assertThat(roomRepository.existsByNumber(201)).isFalse();
     }
 
+    @Test
+    void availabilityListsBlockingStaysOverlappingTheWindow() {
+        reservations.create(ANNA, 201, day(1), day(4));        // nachodzi na początek okna
+        reservations.create(ANNA, 201, day(8), day(10));       // w środku okna
+        String cancelled = reservations.create(ANNA, 201, day(5), day(7)).code();
+        reservations.cancel(cancelled, ANNA);                  // anulowana – nie blokuje
+        reservations.create(ANNA, 201, day(12), day(14));      // zaczyna się w dniu końca okna – poza nim
+        reservations.create(ANNA, 101, day(3), day(5));        // inny pokój
+
+        RoomAvailability availability = rooms.availability(201, day(2), day(12));
+
+        assertThat(availability.occupied()).containsExactly(
+                new RoomAvailability.OccupiedStay(day(1), day(4)),
+                new RoomAvailability.OccupiedStay(day(8), day(10)));
+        // Noce przycięte do okna; dzień wyjazdu (day 4, day 10) jest wolny.
+        assertThat(availability.occupiedNights()).containsExactly(day(2), day(3), day(8), day(9));
+    }
+
+    @Test
+    void availabilityOfFreeRoomIsEmpty() {
+        RoomAvailability availability = rooms.availability(101, day(0), day(30));
+
+        assertThat(availability.occupied()).isEmpty();
+        assertThat(availability.occupiedNights()).isEmpty();
+    }
+
+    @Test
+    void availabilityValidatesRoomAndWindow() {
+        assertCode(() -> rooms.availability(999, day(0), day(5)), "ROOM_NOT_FOUND");
+        assertCode(() -> rooms.availability(101, day(5), day(5)), "RANGE_INVALID");
+        assertCode(() -> rooms.availability(101, day(0), day(367)), "RANGE_TOO_LONG");
+        assertThat(rooms.availability(101, day(0), day(366)).occupied()).isEmpty();
+    }
+
     private static void assertCode(org.assertj.core.api.ThrowableAssert.ThrowingCallable call, String code) {
         assertThatThrownBy(call).isInstanceOf(ApiException.class).extracting("code").isEqualTo(code);
     }

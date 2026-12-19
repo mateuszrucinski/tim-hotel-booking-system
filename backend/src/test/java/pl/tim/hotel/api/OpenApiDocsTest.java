@@ -27,6 +27,7 @@ class OpenApiDocsTest {
                 .andExpect(jsonPath("$.info.title").value("Hotel Panorama API"))
                 .andExpect(jsonPath("$.paths['/api/rooms'].get").exists())
                 .andExpect(jsonPath("$.paths['/api/reservations'].post").exists())
+                .andExpect(jsonPath("$.paths['/api/rooms/{number}/availability'].get").exists())
                 .andExpect(jsonPath("$.paths['/api/reservations/{code}/check-in'].post").exists())
                 .andExpect(jsonPath("$.paths['/api/admin/rooms/{number}'].delete").exists())
                 .andExpect(jsonPath("$.components.securitySchemes.keycloak.type").value("oauth2"))

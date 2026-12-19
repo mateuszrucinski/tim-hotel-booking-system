@@ -76,6 +76,40 @@ class ApiContractTest {
     }
 
     @Test
+    void roomAvailabilityShowsOccupiedNightsWithoutGuestData() throws Exception {
+        reserve(JAN, 201, day(2), day(5)).andExpect(status().isCreated());
+
+        mockMvc.perform(as(ANNA, get("/api/rooms/201/availability")
+                        .param("from", day(0).toString()).param("to", day(7).toString())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.roomNumber").value(201))
+                .andExpect(jsonPath("$.from").value(day(0).toString()))
+                .andExpect(jsonPath("$.to").value(day(7).toString()))
+                .andExpect(jsonPath("$.occupied[0].checkIn").value(day(2).toString()))
+                .andExpect(jsonPath("$.occupied[0].checkOut").value(day(5).toString()))
+                .andExpect(jsonPath("$.occupied[0].guest").doesNotExist())
+                .andExpect(jsonPath("$.occupied[0].code").doesNotExist())
+                .andExpect(jsonPath("$.occupiedNights").value(
+                        contains(day(2).toString(), day(3).toString(), day(4).toString())));
+    }
+
+    @Test
+    void roomAvailabilityValidatesParameters() throws Exception {
+        mockMvc.perform(as(ANNA, get("/api/rooms/201/availability").param("from", day(0).toString())))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MISSING_PARAMETER"))
+                .andExpect(jsonPath("$.detail").value("Brakuje parametru to."));
+        mockMvc.perform(as(ANNA, get("/api/rooms/201/availability")
+                        .param("from", day(5).toString()).param("to", day(1).toString())))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("RANGE_INVALID"));
+        mockMvc.perform(as(ANNA, get("/api/rooms/999/availability")
+                        .param("from", day(0).toString()).param("to", day(1).toString())))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("ROOM_NOT_FOUND"));
+    }
+
+    @Test
     void invalidSearchParametersGive400Problems() throws Exception {
         mockMvc.perform(as(ANNA, get("/api/rooms").param("checkIn", day(3).toString())))
                 .andExpect(status().isBadRequest())

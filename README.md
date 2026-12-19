@@ -155,6 +155,7 @@ Pełny opis (pola, przykłady, kody błędów) jest w Swagger UI i pod `/v3/api-
 | `GET /api/me` | każdy zalogowany | dane z tokena i role |
 | `GET /api/rooms?checkIn=&checkOut=&type=&minPrice=&maxPrice=` | GUEST, ADMIN | pokoje; z terminem tylko wolne przez cały pobyt |
 | `GET /api/rooms/{number}` | GUEST, ADMIN | jeden pokój |
+| `GET /api/rooms/{number}/availability?from=&to=` | GUEST, ADMIN | zajęte terminy pokoju do kalendarza: `occupied` (pobyty) i `occupiedNights` (noce do wyszarzenia), okno `[from, to)` do 366 dni, bez danych gości |
 | `GET /api/reservations` | GUEST, ADMIN | moje rezerwacje |
 | `POST /api/reservations` | GUEST, ADMIN | rezerwacja `{roomNumber, checkIn, checkOut}` → `201` + `Location` |
 | `GET /api/reservations/{code}` | właściciel, ADMIN | jedna rezerwacja (cudza daje `404`) |

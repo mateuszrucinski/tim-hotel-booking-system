@@ -8,6 +8,9 @@ import pl.tim.hotel.reservation.ReservationStatus;
 import pl.tim.hotel.reservation.StayRules;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
 import java.util.List;
 
 /** Wyszukiwanie pokoi i zarządzanie nimi przez administratora. */
@@ -47,6 +50,30 @@ public class RoomService {
 
     public Room get(int number) {
         return rooms.findByNumber(number).orElseThrow(() -> notFound(number));
+    }
+
+    /** Najdłuższe okno, o które można zapytać jednym razem. */
+    public static final int MAX_AVAILABILITY_DAYS = 366;
+
+    /**
+     * Zajęte terminy pokoju w oknie [from, to) – aktywne i trwające pobyty, które nachodzą na okno.
+     * Bez danych gości, więc może to oglądać każdy zalogowany.
+     */
+    public RoomAvailability availability(int number, LocalDate from, LocalDate to) {
+        Room room = get(number);
+        if (!to.isAfter(from)) {
+            throw ApiException.badRequest("RANGE_INVALID", "Data końcowa musi być późniejsza niż początkowa.");
+        }
+        if (ChronoUnit.DAYS.between(from, to) > MAX_AVAILABILITY_DAYS) {
+            throw ApiException.badRequest("RANGE_TOO_LONG",
+                    "Jednorazowo można sprawdzić najwyżej " + MAX_AVAILABILITY_DAYS + " dni.");
+        }
+        List<RoomAvailability.OccupiedStay> occupied = reservations.findByRoomNumber(number).stream()
+                .filter(r -> r.status().blocksRoom() && r.overlaps(from, to))
+                .sorted(Comparator.comparing(Reservation::checkIn))
+                .map(r -> new RoomAvailability.OccupiedStay(r.checkIn(), r.checkOut()))
+                .toList();
+        return new RoomAvailability(room, from, to, occupied);
     }
 
     public synchronized Room create(Room room) {

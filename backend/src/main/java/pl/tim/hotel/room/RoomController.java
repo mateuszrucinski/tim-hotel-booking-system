@@ -48,4 +48,19 @@ public class RoomController {
         return RoomResponse.from(rooms.get(number));
     }
 
+    @GetMapping("/{number}/availability")
+    @Operation(summary = "Zajęte terminy pokoju (kalendarz)",
+            description = "Zwraca pobyty blokujące pokój w oknie [from, to) i listę zajętych nocy, "
+                    + "żeby kalendarz mógł od razu wyszarzyć dni. Noc to dzień przyjazdu, więc dzień, w którym "
+                    + "ktoś wyjeżdża, nie jest zajęty. Bez danych gości. Okno najwyżej 366 dni; "
+                    + "inaczej 400 RANGE_INVALID / RANGE_TOO_LONG, nieznany pokój 404 ROOM_NOT_FOUND.")
+    public RoomAvailabilityResponse availability(
+            @PathVariable int number,
+            @Parameter(description = "Pierwszy dzień okna (włącznie)", example = "2027-03-01")
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @Parameter(description = "Dzień po ostatnim dniu okna (wyłącznie), np. 1 kwietnia dla całego marca",
+                    example = "2027-04-01")
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return RoomAvailabilityResponse.from(rooms.availability(number, from, to));
+    }
 }
