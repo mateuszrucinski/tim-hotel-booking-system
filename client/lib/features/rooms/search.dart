@@ -2,17 +2,21 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/guest_repository.dart';
 import '../../data/hotel_api.dart';
+import '../../data/local/saved_searches.dart';
 import '../load_error.dart';
 import 'catalog.dart';
+import 'saved_search_dialogs.dart';
 
 class RoomSearch extends StatefulWidget {
   const RoomSearch({
     super.key,
     required this.repository,
     required this.onBook,
+    this.savedSearches,
     this.version = 0,
   });
   final GuestRepository repository;
+  final SavedSearches? savedSearches;
   final int version;
   final void Function(Room, Stay)? onBook;
   @override
@@ -20,9 +24,10 @@ class RoomSearch extends StatefulWidget {
 }
 
 class _RoomSearchState extends State<RoomSearch> {
-  final today = DateUtils.dateOnly(DateTime.now());
-
-  late final initial = Stay(today, DateUtils.addDaysToDate(today, 1));
+  DateTime get today => DateUtils.dateOnly(DateTime.now());
+  Stay get initial => Stay(today, DateUtils.addDaysToDate(today, 1));
+  SavedSearch? editing;
+  bool saving = false;
   late Stay stay = initial;
   RoomType? type;
   RangeValues fullRange = const RangeValues(0, 600);
@@ -83,36 +88,113 @@ class _RoomSearchState extends State<RoomSearch> {
   }
 
   void reset() {
+    editing = null;
     stay = initial;
     type = null;
     prices = fullRange;
     search();
   }
 
-  Future<void> pickDates() async {
+  Future<Stay?> chooseDates(Stay? current) async {
     final dates = await showDateRangePicker(
       context: context,
       firstDate: today,
       lastDate: DateTime(today.year + 2, today.month, today.day),
-      initialDateRange: DateTimeRange(start: stay.start, end: stay.end),
+      initialDateRange: current == null || current.start.isBefore(today)
+          ? null
+          : DateTimeRange(start: current.start, end: current.end),
       helpText: 'Termin pobytu',
       saveText: 'Wybierz',
     );
-    if (!mounted || dates == null) return;
+    if (!mounted || dates == null) return null;
     if (dates.start == dates.end) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Wybierz co najmniej jedną noc.')),
       );
-      return;
+      return null;
     }
     final selected = Stay(dates.start, dates.end);
     if (selected.nights > 30) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Wybierz pobyt do 30 nocy.')),
       );
-      return;
+      return null;
     }
+    return selected;
+  }
+
+  Future<void> pickDates() async {
+    final selected = await chooseDates(stay);
+    if (!mounted || selected == null) return;
     stay = selected;
+    search();
+  }
+
+  Future<void> saveSearch() async {
+    final original = editing;
+    if (stay.start.isBefore(today)) {
+      final selected = await chooseDates(null);
+      if (!mounted || selected == null) return;
+      stay = selected;
+      search();
+    }
+    final name = await showDialog<String>(
+      context: context,
+      builder: (_) => SearchNameDialog(original: original?.name),
+    );
+    if (!mounted || name == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => saving = true);
+    try {
+      await widget.savedSearches!.save(
+        SavedSearch(
+          id: original?.id,
+          name: name,
+          stay: stay,
+          type: type,
+          min: prices.start.round(),
+          max: prices.end == fullRange.end ? null : prices.end.round(),
+        ),
+      );
+      if (!mounted) return;
+      editing = null;
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Zapisano wyszukiwanie.')),
+      );
+    } catch (_) {
+      if (mounted) {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Nie udało się zapisać wyszukiwania na urządzeniu.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  Future<void> openSearches() async {
+    final choice = await showDialog<SearchChoice>(
+      context: context,
+      builder: (_) => SavedSearchDialog(widget.savedSearches!),
+    );
+    if (!mounted || choice == null) return;
+    final saved = choice.search;
+    final dates = saved.expired(today) ? await chooseDates(null) : saved.stay;
+    if (!mounted || dates == null) return;
+    editing = choice.edit ? saved : null;
+    stay = dates;
+    type = saved.type;
+    // Ostatnia pozycja suwaka oznacza brak górnego limitu.
+    final limit = saved.max ?? saved.min;
+    if (limit >= fullRange.end) {
+      fullRange = RangeValues(0, (limit ~/ 100 + 1) * 100.0);
+    }
+    prices = RangeValues(
+      saved.min.toDouble(),
+      saved.max?.toDouble() ?? fullRange.end,
+    );
     search();
   }
 
@@ -166,6 +248,13 @@ class _RoomSearchState extends State<RoomSearch> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          if (editing != null) ...[
+                            Text(
+                              'Edytujesz „${editing!.name}”',
+                              style: theme.textTheme.titleMedium,
+                            ),
+                            const SizedBox(height: 8),
+                          ],
                           OutlinedButton.icon(
                             onPressed: pickDates,
                             style: OutlinedButton.styleFrom(
@@ -230,6 +319,39 @@ class _RoomSearchState extends State<RoomSearch> {
                         onChangeEnd: (_) => search(),
                       ),
                     ),
+                    if (widget.savedSearches != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                        child: Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          children: [
+                            TextButton.icon(
+                              onPressed: saving ? null : saveSearch,
+                              icon: const Icon(Icons.bookmark_add_outlined),
+                              label: Text(
+                                editing == null
+                                    ? 'Zapisz wyszukiwanie'
+                                    : 'Zapisz zmiany',
+                              ),
+                            ),
+                            TextButton.icon(
+                              onPressed: saving
+                                  ? null
+                                  : editing == null
+                                  ? openSearches
+                                  : reset,
+                              icon: Icon(
+                                editing == null
+                                    ? Icons.bookmarks_outlined
+                                    : Icons.close,
+                              ),
+                              label: Text(
+                                editing == null ? 'Zapisane' : 'Anuluj edycję',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                   ],
                 ),
               ),

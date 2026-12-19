@@ -25,6 +25,19 @@ W trybie `demo` aplikacja działa bez serwera. W trybie `keycloak` oba panele go
 
 Listy odświeżają się po wejściu w zakładkę i przyciskiem „Odśwież”. Backend przechowuje pokoje i rezerwacje do restartu procesu.
 
+### Zapisane wyszukiwania
+
+W „Pokojach” ustaw daty, typ pokoju i cenę za noc. Kliknij „Zapisz wyszukiwanie” i wpisz nazwę. Po ponownym uruchomieniu otwórz „Zapisane”. Przycisk „Wyszukaj” przywraca filtry i odświeża ofertę. Dla minionego terminu aplikacja poprosi o nowe daty. Ołówek otwiera edycję filtrów i nazwy, a kosz pozwala usunąć wpis po potwierdzeniu.
+
+SQLite przez Drift przechowuje kryteria lokalnie w tabeli `saved_searches`. Konta Keycloaka rozróżnia po `sub`, konta demo po adresie e-mail. Listy są osobne dla obu trybów. W przeglądarce wpisy są przypisane do profilu i adresu aplikacji wraz z portem. Usunięcie danych witryny kasuje wpisy. Wyszukiwania nie synchronizują się między urządzeniami.
+
+W repozytorium znajdują się moduł `web/sqlite3.wasm` z wydania `sqlite3-3.9.3` i skompilowany worker Drift. Po aktualizacji SQLite pobierz zgodny moduł z wydania sqlite3.dart i sprawdź sumę SHA-256 z pliku `lib/src/hook/asset_hashes.dart` pakietu. Po zmianie Drift skompiluj worker z katalogu `client` i skopiuj plik JS do `web/`.
+
+```bash
+dart compile js -O4 --no-source-maps tool/drift_worker.dart -o .dart_tool/drift_worker.js
+cp .dart_tool/drift_worker.js web/
+```
+
 ### Zarządzanie pokojami
 
 Zaloguj się jako administrator i otwórz „Pokoje”. Lista obejmuje wszystkie pokoje. Dostępność na dziś pochodzi z osobnego zapytania o najbliższą noc. Filtry numeru i typu działają na pobranej liście. Formularz API wymaga numeru od 1 do 9999, typu, ceny od 1 do 100 000 zł i opisu do 200 znaków. Cenę możesz wpisać z przecinkiem lub kropką.
@@ -48,6 +61,7 @@ W zakładce „Użytkownicy” administrator widzi konta gości i administrator�
 | Plik | Rola |
 |---|---|
 | `lib/app/config.dart` | Konfiguracja z `--dart-define` (tryb logowania, adres Keycloaka) |
+| `lib/data/local/saved_searches.dart` | Schemat SQLite i operacje na wyszukiwaniach gościa |
 | `lib/data/hotel_api.dart` | Wspólna obsługa żądań HTTP, tokenów i błędów |
 | `lib/data/admin_users_repository.dart` | Lista kont z API administratora lub lokalnego katalogu demo |
 | `lib/data/admin_rooms_repository.dart` | Lista, dostępność i zarządzanie pokojami |

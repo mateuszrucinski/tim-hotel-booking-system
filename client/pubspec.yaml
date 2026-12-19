@@ -39,6 +39,9 @@ dependencies:
   # Logowanie przez Keycloak (OpenID Connect, Authorization Code + PKCE) na web, Androidzie i iOS.
   oidc: ^5.0.2
   oidc_default_store: ^2.0.0
+  drift: ^2.36.0
+  drift_flutter: ^0.3.1
+  sqlite3: ^3.9.3
 
 dev_dependencies:
   flutter_test:

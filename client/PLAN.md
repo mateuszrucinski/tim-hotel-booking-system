@@ -39,9 +39,9 @@
 
 ### SQLite – zapisane wyszukiwania
 
-- [ ] W `lib/data/local/` dodać wersjonowany schemat SQLite i repozytorium wyszukiwań. Proponowana biblioteka to [Drift dla Androida, iOS i web](https://drift.simonbinder.eu/platforms/). Dla Flutter Web przygotować [moduł SQLite w WebAssembly i skrypt workera](https://drift.simonbinder.eu/platforms/web/).
-- [ ] W tabeli `saved_searches` przechowywać ID wpisu, właściciela, nazwę, daty, typ pokoju i widełki cenowe. Rozdzielić wpisy według trybu i ID konta. Każdy odczyt, edycję i usunięcie ograniczyć do bieżącego właściciela.
-- [ ] Przy filtrach dodać „Zapisz wyszukiwanie” i „Zapisane”. Umożliwić odtworzenie, edycję i usunięcie wpisu. Przy nieaktualnych datach poprosić o nowy termin. Po odtworzeniu pobrać aktualne ceny i dostępność z repozytorium pokoi.
+- [x] W `lib/data/local/` dodać wersjonowany schemat SQLite i repozytorium wyszukiwań. Biblioteka to [Drift dla Androida, iOS i web](https://drift.simonbinder.eu/platforms/). Dla Flutter Web przygotować [moduł SQLite w WebAssembly i skrypt workera](https://drift.simonbinder.eu/platforms/web/).
+- [x] W tabeli `saved_searches` przechowywać ID wpisu, właściciela, nazwę, daty, typ pokoju i widełki cenowe. Rozdzielić wpisy według trybu i ID konta. Każdy odczyt, edycję i usunięcie ograniczyć do bieżącego właściciela.
+- [x] Przy filtrach dodać „Zapisz wyszukiwanie” i „Zapisane”. Umożliwić odtworzenie, edycję i usunięcie wpisu. Przy nieaktualnych datach poprosić o nowy termin. Po odtworzeniu pobrać aktualne ceny i dostępność z repozytorium pokoi.
 
 ### Reguły dostępności w mockach
 
@@ -99,7 +99,7 @@ Ustalenia można prowadzić równolegle z pierwszym demo. Podłączać kolejne f
 ## 6. Weryfikacja każdego etapu
 
 - [ ] **Testy jednostkowe domeny** – sprawdzić filtry, liczenie nocy i kwot, kolizje i sąsiadujące terminy, izolację kont oraz dozwolone i zabronione przejścia statusów.
-- [ ] **Testy jednostkowe zapisanych wyszukiwań** – z atrapą repozytorium sprawdzić walidację, wybór konta i odtworzenie filtrów po upływie terminu. Osobno przetestować zapis, odczyt po ponownym otwarciu, edycję i usuwanie w rzeczywistej testowej bazie SQLite.
+- [x] **Testy jednostkowe zapisanych wyszukiwań** – z atrapą repozytorium sprawdzić walidację, wybór konta i odtworzenie filtrów po upływie terminu. Osobno przetestować zapis, odczyt po ponownym otwarciu, edycję i usuwanie w rzeczywistej testowej bazie SQLite.
 - [ ] **Testy jednostkowe zdarzeń** – na kontrolowanym strumieniu sprawdzić parsowanie, odświeżenie dla właściwego terminu, zignorowanie obcego zakresu dat, ponowne połączenie i zatrzymanie aktualizacji po wylogowaniu.
 - [ ] **Test integracyjny HTTP i WebSocket** – otworzyć te same wyniki w dwóch sesjach. Po rezerwacji przez A pokój znika u B bez ręcznego odświeżania. Odłączyć WebSocket u B, anulować pobyt u A i sprawdzić powrót pokoju po ponownym połączeniu B.
 - [ ] Testami widgetów objąć nawigację według roli, formularze, komunikaty błędów i blokadę podwójnego zapisu. Sprawdzić ręcznie układ na telefonie i w przeglądarce.

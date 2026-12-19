@@ -4,6 +4,7 @@ import 'data/admin_rooms_repository.dart';
 import 'data/admin_users_repository.dart';
 import 'data/guest_repository.dart';
 import 'data/hotel_api.dart';
+import 'data/local/saved_searches.dart';
 import 'data/reservations_repository.dart';
 import 'features/admin/reservations.dart';
 import 'features/admin/rooms.dart';
@@ -42,6 +43,7 @@ class _DashboardState extends State<Dashboard> {
 
   late final guest =
       widget.guest ?? DemoGuestRepository(widget.catalog, widget.account.email);
+  late final savedSearches = SqliteSavedSearches(widget.account);
   late final adminRooms =
       widget.adminRooms ?? DemoAdminRoomsRepository(widget.catalog);
   late final adminReservations =
@@ -109,6 +111,7 @@ class _DashboardState extends State<Dashboard> {
     children: [
       RoomSearch(
         repository: guest,
+        savedSearches: savedSearches,
         version: searchVersion,
         onBook: saving ? null : book,
       ),
