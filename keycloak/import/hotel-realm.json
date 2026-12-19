@@ -36,6 +36,19 @@
   "defaultRole": { "name": "default-roles-hotel" },
   "clients": [
     {
+      "clientId": "hotel-directory",
+      "name": "Odczyt użytkowników przez backend",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "${HOTEL_DIRECTORY_SECRET}",
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": true,
+      "optionalClientScopes": ["kc-admin-api"]
+    },
+    {
       "clientId": "hotel-frontend",
       "name": "Aplikacja Flutter (web i mobile)",
       "description": "Klient publiczny: logowanie przez przeglądarkę (Authorization Code + PKCE), bez sekretu.",
@@ -126,6 +139,12 @@
     }
   ],
   "users": [
+    {
+      "username": "service-account-hotel-directory",
+      "serviceAccountClientId": "hotel-directory",
+      "enabled": true,
+      "clientRoles": { "realm-management": ["view-users"] }
+    },
     {
       "id": "a0000000-0000-4000-8000-000000000001",
       "username": "anna@example.com",

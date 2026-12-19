@@ -1,3 +1,10 @@
+import 'dart:convert';
+
+import 'package:hotel_booking_frontend/data/admin_users_repository.dart';
+import 'package:hotel_booking_frontend/data/reservations_repository.dart';
+import 'package:hotel_booking_frontend/data/hotel_api.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hotel_booking_frontend/dashboard.dart';
 import 'package:hotel_booking_frontend/features/auth/account.dart';
@@ -100,4 +107,86 @@ void main() {
       expect(find.text('Rezerwacje · 5'), findsOneWidget);
     },
   );
+
+  testWidgets('API – ponowienie, odświeżenie i rezerwacje po zmianie adresu', (
+    tester,
+  ) async {
+    int reads = 0;
+    const booking = {
+      'checkIn': '2027-01-01',
+      'checkOut': '2027-01-03',
+      'roomNumber': 101,
+      'roomType': 'SINGLE',
+      'totalPrice': 500,
+      'status': 'ACTIVE',
+    };
+    final client = MockClient((request) async {
+      if (request.url.path == '/api/admin/users') {
+        if (++reads == 1) return http.Response('', 503);
+        return http.Response(
+          jsonEncode([
+            {
+              'id': 'guest-4',
+              'email': 'ola@example.com',
+              'name': 'Ola Kot',
+              'role': 'GUEST',
+              'enabled': false,
+            },
+            {
+              'id': 'guest-5',
+              'email': 'test@example.com',
+              'name': 'Test',
+              'role': 'GUEST',
+              'enabled': true,
+            },
+          ]),
+          200,
+        );
+      }
+      return http.Response(
+        jsonEncode([
+          {
+            ...booking,
+            'code': 'HP-1234',
+            'guest': {'id': 'guest-4', 'email': 'old@example.com'},
+          },
+          {
+            ...booking,
+            'code': 'HP-9876',
+            'guest': {'id': 'guest-5', 'email': 'ola@example.com'},
+          },
+        ]),
+        200,
+      );
+    });
+    final api = HotelApi(
+      Uri.parse('https://hotel.example.com/api/'),
+      client,
+      () async => 'token',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Dashboard(
+          DemoAccount.admin,
+          RoomCatalog.demo(DateTime.now()),
+          adminUsers: ApiAdminUsersRepository(api),
+          adminReservations: ApiReservationsRepository.admin(api),
+        ),
+      ),
+    );
+    await tap(tester, find.text('Użytkownicy'));
+    expect(find.text('Anna Kowalska'), findsNothing);
+    await tap(tester, find.text('Spróbuj ponownie'));
+    await tester.enterText(find.byType(TextField), 'ola');
+    await tester.pumpAndSettle();
+    await tap(tester, find.byTooltip('Odśwież użytkowników'));
+    expect(reads, 3);
+    expect(find.text('Użytkownicy · 1'), findsOneWidget);
+    expect(find.text('Konto wyłączone'), findsOneWidget);
+    await tap(tester, find.text('Zobacz rezerwacje'));
+    expect(find.text('Rezerwacje · 1'), findsOneWidget);
+    expect(find.text('old@example.com'), findsOneWidget);
+    await tap(tester, find.text('Wyczyść filtry'));
+    expect(find.text('Rezerwacje · 2'), findsOneWidget);
+  });
 }

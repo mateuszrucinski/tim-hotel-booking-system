@@ -1,28 +1,87 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/hotel_api.dart';
+import '../../data/reservations_repository.dart';
+import '../auth/account.dart';
+import '../load_error.dart';
 import '../rooms/catalog.dart';
 import 'reservation_filters.dart';
 
 class AdminReservations extends StatefulWidget {
   const AdminReservations({
     super.key,
-    required this.bookings,
-    required this.onCancel,
+    required this.repository,
     this.initialGuest,
   });
 
-  final List<Reservation> bookings;
-  final String? initialGuest;
-  final ValueChanged<Reservation> onCancel;
+  final ReservationsRepository repository;
+  final Account? initialGuest;
 
   @override
   State<AdminReservations> createState() => _AdminReservationsState();
 }
 
 class _AdminReservationsState extends State<AdminReservations> {
-  late final search = TextEditingController(text: widget.initialGuest);
+  late final search = TextEditingController(text: guestLabel);
+  String? get guestLabel {
+    final guest = widget.initialGuest;
+    if (guest == null) return null;
+    return guest.email.isEmpty ? guest.name : guest.email;
+  }
+
   ReservationStatus? status;
   DateTimeRange? dates;
+  List<Reservation> bookings = const [];
+  HotelException? error;
+  bool busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    setState(() {
+      error = null;
+      busy = true;
+    });
+    try {
+      final result = await widget.repository.bookings();
+      if (mounted) setState(() => bookings = result);
+    } on HotelException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        bookings = const [];
+        error = e;
+      });
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> change(Reservation booking, BookingAction action) async {
+    if (busy) return;
+    setState(() => busy = true);
+    String message;
+    try {
+      await widget.repository.change(booking, action);
+      message = switch (action) {
+        BookingAction.cancel => 'Anulowano rezerwację ${booking.code}.',
+        BookingAction.checkIn =>
+          'Zameldowano gościa w pokoju ${booking.room.number}.',
+        BookingAction.checkOut =>
+          'Wymeldowano gościa z pokoju ${booking.room.number}.',
+      };
+    } on HotelException catch (e) {
+      message = e.message;
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+    await load();
+  }
 
   @override
   void dispose() {
@@ -58,13 +117,14 @@ class _AdminReservationsState extends State<AdminReservations> {
     final format = MaterialLocalizations.of(context).formatCompactDate;
     final today = DateUtils.dateOnly(DateTime.now());
     final range = dates;
+    final guest = search.text == guestLabel ? widget.initialGuest : null;
     final results = filterReservations(
-      widget.bookings,
+      bookings,
       today: today,
-      query: search.text,
-      guestEmail: search.text == widget.initialGuest
-          ? widget.initialGuest
-          : null,
+      // E-mail zapisany przy rezerwacji może różnić się od bieżącego.
+      query: guest == null ? search.text : '',
+      guestId: guest?.id,
+      guestEmail: guest?.id == null ? guest?.email : null,
       status: status,
       // W kalendarzu oba dni są wliczone, a w Stay koniec to dzień wyjazdu.
       dates: range == null
@@ -88,15 +148,32 @@ class _AdminReservationsState extends State<AdminReservations> {
               ),
             ),
             const SizedBox(height: 12),
-            Text(
-              'Rezerwacje · ${results.length}',
-              style: TextStyle(fontFamily: 'serif', color: green, fontSize: 32),
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  error != null || (busy && bookings.isEmpty)
+                      ? 'Rezerwacje'
+                      : 'Rezerwacje · ${results.length}',
+                  style: TextStyle(
+                    fontFamily: 'serif',
+                    color: green,
+                    fontSize: 32,
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Odśwież rezerwacje',
+                  icon: const Icon(Icons.refresh),
+                  onPressed: busy ? null : load,
+                ),
+              ],
             ),
             const SizedBox(height: 22),
             TextField(
               controller: search,
               decoration: const InputDecoration(
-                labelText: 'E-mail gościa, kod lub numer pokoju',
+                labelText: 'Gość, kod lub numer pokoju',
                 prefixIcon: Icon(Icons.search),
                 border: OutlineInputBorder(),
               ),
@@ -162,11 +239,17 @@ class _AdminReservationsState extends State<AdminReservations> {
                 child: const Text('Wyczyść filtry'),
               ),
             ),
-            if (results.isEmpty)
+            SizedBox(
+              height: 4,
+              child: busy ? const LinearProgressIndicator() : null,
+            ),
+            if (error != null)
+              LoadError(error!, load)
+            else if (!busy && results.isEmpty)
               Padding(
                 padding: const EdgeInsets.all(24),
                 child: Text(
-                  widget.bookings.isEmpty
+                  bookings.isEmpty
                       ? 'Brak rezerwacji.'
                       : 'Brak rezerwacji spełniających kryteria.',
                   textAlign: TextAlign.center,
@@ -177,7 +260,8 @@ class _AdminReservationsState extends State<AdminReservations> {
                 key: ValueKey(booking.code),
                 booking: booking,
                 status: ReservationStatus.of(booking, today),
-                onCancel: widget.onCancel,
+                today: today,
+                onChange: busy ? null : change,
               ),
           ],
         ),
@@ -191,22 +275,44 @@ class _ReservationCard extends StatelessWidget {
     super.key,
     required this.booking,
     required this.status,
-    required this.onCancel,
+    required this.today,
+    required this.onChange,
   });
 
   final Reservation booking;
   final ReservationStatus status;
-  final ValueChanged<Reservation> onCancel;
 
-  Future<void> confirmCancel(BuildContext context, String dates) async {
+  final DateTime today;
+  final void Function(Reservation, BookingAction)? onChange;
+
+  Future<void> confirm(
+    BuildContext context,
+    String dates,
+    BookingAction action,
+  ) async {
+    final (title, button) = switch (action) {
+      BookingAction.cancel => (
+        'Anulować rezerwację ${booking.code}?',
+        'Tak, anuluj',
+      ),
+      BookingAction.checkIn => ('Zameldować gościa?', 'Tak, zamelduj'),
+      BookingAction.checkOut => ('Wymeldować gościa?', 'Tak, wymelduj'),
+    };
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
         scrollable: true,
-        title: Text('Anulować rezerwację ${booking.code}?'),
+        title: Text(title),
         content: Text(
-          '${booking.owner}\nPokój ${booking.room.number} · $dates\n\n'
-          'Pokój będzie znów dostępny w tym terminie.',
+          [
+            if (action != BookingAction.cancel) booking.code,
+            if (booking.guestName != null && booking.guestName != booking.owner)
+              booking.guestName!,
+            if (booking.owner.isNotEmpty) booking.owner,
+            'Pokój ${booking.room.number} · $dates',
+            if (action == BookingAction.cancel)
+              '\nPokój będzie znów dostępny w tym terminie.',
+          ].join('\n'),
         ),
         actions: [
           TextButton(
@@ -215,12 +321,12 @@ class _ReservationCard extends StatelessWidget {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialog, true),
-            child: const Text('Tak, anuluj'),
+            child: Text(button),
           ),
         ],
       ),
     );
-    if (context.mounted && confirmed == true) onCancel(booking);
+    if (context.mounted && confirmed == true) onChange?.call(booking, action);
   }
 
   @override
@@ -232,9 +338,11 @@ class _ReservationCard extends StatelessWidget {
     final stay = booking.stay;
     final dates = '${format(stay.start)} – ${format(stay.end)}';
     final statusColor = switch (status) {
-      ReservationStatus.current => colors.primary,
+      ReservationStatus.current ||
+      ReservationStatus.checkedIn => colors.primary,
       ReservationStatus.upcoming => colors.tertiary,
-      ReservationStatus.completed => colors.onSurfaceVariant,
+      ReservationStatus.completed ||
+      ReservationStatus.checkedOut => colors.onSurfaceVariant,
       ReservationStatus.cancelled => colors.error,
     };
     return Card(
@@ -292,7 +400,10 @@ class _ReservationCard extends StatelessWidget {
                 runSpacing: 4,
                 children: [
                   Text(booking.code, style: theme.textTheme.titleSmall),
-                  Text(booking.owner),
+                  if (booking.guestName != null &&
+                      booking.guestName != booking.owner)
+                    Text(booking.guestName!),
+                  if (booking.owner.isNotEmpty) Text(booking.owner),
                 ],
               ),
               Wrap(
@@ -301,7 +412,7 @@ class _ReservationCard extends StatelessWidget {
                 children: [
                   Text(dates),
                   Text(
-                    '${room.total(stay)} zł',
+                    pln(booking.totalPrice),
                     style: theme.textTheme.titleSmall,
                   ),
                 ],
@@ -316,17 +427,28 @@ class _ReservationCard extends StatelessWidget {
           Text(room.type.label, style: theme.textTheme.titleMedium),
           if (room.description.isNotEmpty) Text(room.description),
           const SizedBox(height: 8),
-          Text('Liczba nocy: ${stay.nights} · ${room.price} zł / noc'),
-          if (status == ReservationStatus.current ||
-              status == ReservationStatus.upcoming)
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: () => confirmCancel(context, dates),
-                style: TextButton.styleFrom(foregroundColor: colors.error),
-                child: const Text('Anuluj rezerwację'),
-              ),
-            ),
+          Text('Liczba nocy: ${stay.nights} · ${pln(room.price)} / noc'),
+          Wrap(
+            alignment: WrapAlignment.end,
+            spacing: 8,
+            children: [
+              for (final action in BookingAction.values)
+                if (booking.allows(action, today))
+                  TextButton(
+                    onPressed: onChange == null
+                        ? null
+                        : () => confirm(context, dates, action),
+                    style: action == BookingAction.cancel
+                        ? TextButton.styleFrom(foregroundColor: colors.error)
+                        : null,
+                    child: Text(switch (action) {
+                      BookingAction.cancel => 'Anuluj rezerwację',
+                      BookingAction.checkIn => 'Zamelduj gościa',
+                      BookingAction.checkOut => 'Wymelduj gościa',
+                    }),
+                  ),
+            ],
+          ),
         ],
       ),
     );

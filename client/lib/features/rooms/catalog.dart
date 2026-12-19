@@ -21,11 +21,21 @@ class Stay {
 }
 
 class Room {
-  final int number, price;
+  final int number;
+  final num price;
   final RoomType type;
   final String description;
   const Room(this.number, this.type, this.price, this.description);
-  int total(Stay stay) => price * stay.nights;
+  num total(Stay stay) => price is int
+      ? price * stay.nights
+      : (price * 100).round() * stay.nights / 100;
+}
+
+String pln(num amount) {
+  final value = amount == amount.round()
+      ? amount.toStringAsFixed(0)
+      : amount.toStringAsFixed(2).replaceAll('.', ',');
+  return '$value zł';
 }
 
 enum Period {
@@ -37,15 +47,43 @@ enum Period {
   final String label;
 }
 
+enum BookingStatus { active, checkedIn, checkedOut, cancelled }
+
+enum BookingAction { cancel, checkIn, checkOut }
+
 class Reservation {
   final String code, owner;
+  final String? guestName, guestId;
   final Room room;
   final Stay stay;
-  bool _cancelled = false;
-  Reservation(this.code, this.owner, this.room, this.stay);
-  bool get cancelled => _cancelled;
+  final num totalPrice;
+  BookingStatus _status;
+  Reservation(
+    this.code,
+    this.owner,
+    this.room,
+    this.stay, {
+    this.guestName,
+    this.guestId,
+    this._status = BookingStatus.active,
+    num? totalPrice,
+  }) : totalPrice = totalPrice ?? room.total(stay);
+  BookingStatus get status => _status;
+  bool get cancelled => status == BookingStatus.cancelled;
+  bool get blocksRoom =>
+      status == BookingStatus.active || status == BookingStatus.checkedIn;
+
+  bool allows(BookingAction action, DateTime today) => switch (action) {
+    BookingAction.cancel =>
+      status == BookingStatus.active && stay.end.isAfter(today),
+    BookingAction.checkIn =>
+      status == BookingStatus.active && period(today) == Period.current,
+    BookingAction.checkOut => status == BookingStatus.checkedIn,
+  };
+
   Period period(DateTime today) {
-    if (cancelled || !stay.end.isAfter(today)) return Period.history;
+    if (status == BookingStatus.checkedIn) return Period.current;
+    if (!blocksRoom || !stay.end.isAfter(today)) return Period.history;
     return stay.start.isAfter(today) ? Period.upcoming : Period.current;
   }
 }
@@ -55,7 +93,7 @@ class RoomCatalog {
   List<Room> get rooms => List.unmodifiable(_rooms);
   int get priceLimit => _rooms.fold<int>(
     600,
-    (limit, r) => r.price > limit ? ((r.price + 99) ~/ 100) * 100 : limit,
+    (limit, r) => r.price > limit ? (r.price / 100).ceil() * 100 : limit,
   );
   bool hasNumber(int number) => _rooms.any((room) => room.number == number);
 
@@ -120,7 +158,7 @@ class RoomCatalog {
 
   bool available(Room room, Stay stay) => !_reservations.any(
     (r) =>
-        !r.cancelled && r.room.number == room.number && r.stay.overlaps(stay),
+        r.blocksRoom && r.room.number == room.number && r.stay.overlaps(stay),
   );
 
   Reservation? reserve(String email, Room room, Stay stay) {
@@ -136,35 +174,47 @@ class RoomCatalog {
   }
 
   bool cancel(String email, Reservation booking, DateTime today) =>
-      booking.owner == email && _cancel(booking, today);
+      change(email, booking, BookingAction.cancel, today);
 
-  bool cancelAsAdmin(
-    Account account,
+  bool change(
+    String email,
     Reservation booking,
+    BookingAction action,
     DateTime today,
-  ) => account.role == Role.admin && _cancel(booking, today);
-
-  bool _cancel(Reservation booking, DateTime today) {
-    if (!_reservations.contains(booking) ||
-        booking.period(today) == Period.history) {
+  ) {
+    if (booking.owner != email ||
+        !_reservations.contains(booking) ||
+        !booking.allows(action, today)) {
       return false;
     }
-    booking._cancelled = true;
+    booking._status = switch (action) {
+      BookingAction.cancel => BookingStatus.cancelled,
+      BookingAction.checkIn => BookingStatus.checkedIn,
+      BookingAction.checkOut => BookingStatus.checkedOut,
+    };
     return true;
   }
 
-  List<Room> search(
-    Stay stay, {
-    RoomType? type,
-    required int min,
-    required int max,
-  }) => rooms
-      .where(
-        (room) =>
-            (type == null || room.type == type) &&
-            room.price >= min &&
-            room.price <= max &&
-            available(room, stay),
-      )
-      .toList();
+  bool changeAsAdmin(
+    Account account,
+    Reservation booking,
+    BookingAction action,
+    DateTime today,
+  ) =>
+      account.role == Role.admin &&
+      change(booking.owner, booking, action, today);
+
+  bool cancelAsAdmin(Account account, Reservation booking, DateTime today) =>
+      changeAsAdmin(account, booking, BookingAction.cancel, today);
+
+  List<Room> search(Stay stay, {RoomType? type, required int min, int? max}) =>
+      rooms
+          .where(
+            (room) =>
+                (type == null || room.type == type) &&
+                room.price >= min &&
+                (max == null || room.price <= max) &&
+                available(room, stay),
+          )
+          .toList();
 }

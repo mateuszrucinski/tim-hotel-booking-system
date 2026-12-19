@@ -1,6 +1,5 @@
-# Buduje Flutter Web w trybie Keycloak i serwuje go przez nginx (HTTPS + reverse proxy do API i Keycloaka).
-# Budowanie z katalogu głównego repo (patrz docker-compose.prod.yml):
-#   docker build -f client/Dockerfile .
+# Flutter Web z Keycloakiem. Lokalny Compose wybiera etap development (HTTP),
+# a domyślny etap production obsługuje HTTPS za pomocą certyfikatów z serwera.
 
 FROM debian:trixie-slim AS build
 # Wersja zgodna z pubspec.yaml (Dart ^3.14). Archiwum z oficjalnych wydań Fluttera.
@@ -18,14 +17,20 @@ WORKDIR /app
 COPY client/pubspec.yaml client/pubspec.lock ./
 RUN flutter pub get
 COPY client/ .
-# Issuer względny: aplikacja dopina go do własnego adresu (np. https://hotel.example.com/auth/realms/hotel),
-# więc jeden obraz działa pod dowolną domeną.
+# Na serwerze adres jest względny, lokalnie przeglądarka łączy się z Keycloakiem na porcie 8180.
+ARG KEYCLOAK_ISSUER=/auth/realms/hotel
 RUN flutter build web --release \
       --dart-define=AUTH_MODE=keycloak \
-      --dart-define=KEYCLOAK_ISSUER=/auth/realms/hotel \
+      --dart-define=API_BASE_URL=/api/ \
+      --dart-define=KEYCLOAK_ISSUER="${KEYCLOAK_ISSUER}" \
       --dart-define=KEYCLOAK_CLIENT_ID=hotel-frontend
 
-FROM nginx:1.30-alpine
-COPY deploy/nginx/default.conf.template /etc/nginx/templates/default.conf.template
+FROM nginx:1.30-alpine AS web
 COPY --from=build /app/build/web /usr/share/nginx/html
+
+FROM web AS development
+COPY deploy/nginx/development.conf /etc/nginx/conf.d/default.conf
+
+FROM web AS production
+COPY deploy/nginx/default.conf.template /etc/nginx/templates/default.conf.template
 EXPOSE 80 443

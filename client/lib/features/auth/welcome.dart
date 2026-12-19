@@ -1,14 +1,21 @@
-import '../rooms/catalog.dart';
-
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/config.dart';
+import '../../data/admin_rooms_repository.dart';
+import '../../data/admin_users_repository.dart';
+import '../../data/api_guest_repository.dart';
+import '../../data/hotel_api.dart';
+import '../../data/reservations_repository.dart';
+import '../rooms/catalog.dart';
 import 'account.dart';
 import 'landscape.dart';
 import 'session.dart';
 import '../../dashboard.dart';
 
 class Welcome extends StatefulWidget {
-  const Welcome({super.key, this.session});
+  const Welcome({super.key, this.session, this.apiBase});
+  final Uri? apiBase;
 
   /// Sesja Keycloaka. Bez niej ekran działa w trybie demonstracyjnym (formularz i konta testowe).
   final AuthSession? session;
@@ -17,7 +24,7 @@ class Welcome extends StatefulWidget {
 }
 
 class _WelcomeState extends State<Welcome> {
-  final catalog = RoomCatalog.demo(DateTime.now());
+  late final catalog = RoomCatalog.demo(DateTime.now());
   final auth = DemoAuth();
   final name = TextEditingController();
   bool registering = false;
@@ -40,11 +47,40 @@ class _WelcomeState extends State<Welcome> {
   }
 
   Future<void> openDashboard(Account account) async {
-    await Navigator.push<void>(
-      context,
-      MaterialPageRoute(builder: (_) => Dashboard(account, catalog)),
-    );
-    await widget.session?.logout();
+    final session = widget.session!;
+    final client = http.Client();
+    try {
+      final base =
+          widget.apiBase ?? AppConfig.fromEnvironment(Uri.base).apiBase;
+      final guest = account.role == Role.guest
+          ? ApiGuestRepository(base, client, session.accessToken)
+          : null;
+      final adminApi = account.role == Role.admin
+          ? HotelApi(base, client, session.accessToken)
+          : null;
+      await Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => Dashboard(
+            account,
+            catalog,
+            guest: guest,
+            adminRooms: adminApi == null
+                ? null
+                : ApiAdminRoomsRepository(adminApi),
+            adminUsers: adminApi == null
+                ? null
+                : ApiAdminUsersRepository(adminApi),
+            adminReservations: adminApi == null
+                ? null
+                : ApiReservationsRepository.admin(adminApi),
+          ),
+        ),
+      );
+    } finally {
+      client.close();
+    }
+    await session.logout();
   }
 
   Future<void> runSession(

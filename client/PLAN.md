@@ -32,16 +32,16 @@
 ## 2. Pierwsze demo – rezerwacja i anulowanie
 
 - [x] **Wyszukiwarka** – wybrać przyjazd i wyjazd, opcjonalnie typ pokoju oraz cenę za noc od/do. Sprawdzać kolejność dat, nieujemne ceny i minimum ≤ maksimum. Dodać czyszczenie filtrów.
-- [ ] **Wyniki i szczegóły** – pokazać pokoje dostępne przez cały pobyt, typ, cenę za noc, liczbę nocy i koszt pobytu. Zachować filtry po powrocie do wyników.
-- [ ] **Potwierdzenie** – pokazać pokój, daty i kwotę. Zablokować ponowne wysłanie podczas zapisu. Po sukcesie pokazać kod i przejście do rezerwacji. Przy konflikcie odświeżyć wyniki z zachowaniem kryteriów.
+- [x] **Wyniki i szczegóły** – pokazać pokoje dostępne przez cały pobyt, typ, cenę za noc, liczbę nocy i koszt pobytu. Zachować filtry po powrocie do wyników.
+- [x] **Potwierdzenie** – pokazać pokój, daty i kwotę. Zablokować ponowne wysłanie podczas zapisu. Po sukcesie pokazać kod i przejście do rezerwacji. Przy konflikcie odświeżyć wyniki z zachowaniem kryteriów.
 - [x] **Moje rezerwacje** – pokazać tylko pobyty zalogowanego gościa, z podziałem na bieżące, przyszłe i historię. W szczegółach umożliwić anulowanie aktywnej rezerwacji po potwierdzeniu. Odświeżyć listę i dostępność.
 - [ ] Dla list i formularzy obsłużyć ładowanie, brak wyników, błąd i ponowienie. W mockach umożliwić wymuszenie błędu i konfliktu terminu.
 
 ### SQLite – zapisane wyszukiwania
 
-- [ ] W `lib/data/local/` dodać wersjonowany schemat SQLite i repozytorium wyszukiwań. Proponowana biblioteka to [Drift dla Androida, iOS i web](https://drift.simonbinder.eu/platforms/). Dla Flutter Web przygotować [moduł SQLite w WebAssembly i skrypt workera](https://drift.simonbinder.eu/platforms/web/).
-- [ ] W tabeli `saved_searches` przechowywać ID wpisu, właściciela, nazwę, daty, typ pokoju i widełki cenowe. Rozdzielić wpisy według trybu i ID konta. Każdy odczyt, edycję i usunięcie ograniczyć do bieżącego właściciela.
-- [ ] Przy filtrach dodać „Zapisz wyszukiwanie” i „Zapisane”. Umożliwić odtworzenie, edycję i usunięcie wpisu. Przy nieaktualnych datach poprosić o nowy termin. Po odtworzeniu pobrać aktualne ceny i dostępność z repozytorium pokoi.
+- [x] W `lib/data/local/` dodać wersjonowany schemat SQLite i repozytorium wyszukiwań. Biblioteka to [Drift dla Androida, iOS i web](https://drift.simonbinder.eu/platforms/). Dla Flutter Web przygotować [moduł SQLite w WebAssembly i skrypt workera](https://drift.simonbinder.eu/platforms/web/).
+- [x] W tabeli `saved_searches` przechowywać ID wpisu, właściciela, nazwę, daty, typ pokoju i widełki cenowe. Rozdzielić wpisy według trybu i ID konta. Każdy odczyt, edycję i usunięcie ograniczyć do bieżącego właściciela.
+- [x] Przy filtrach dodać „Zapisz wyszukiwanie” i „Zapisane”. Umożliwić odtworzenie, edycję i usunięcie wpisu. Przy nieaktualnych datach poprosić o nowy termin. Po odtworzeniu pobrać aktualne ceny i dostępność z repozytorium pokoi.
 
 ### Reguły dostępności w mockach
 
@@ -53,17 +53,17 @@ Przy wyszukiwaniu i ponownie przy zapisie sprawdzić, czy dla tego samego pokoju
 
 ## 3. Zameldowanie i wymeldowanie
 
-- [ ] W szczegółach pokazać dozwolone akcje według statusu i dat pobytu. Na mockach umożliwić zameldowanie w dniu przyjazdu i wymeldowanie po zameldowaniu. Potwierdzić reguły czasowe z backendem.
-- [ ] Obsłużyć przejścia `ACTIVE → CHECKED_IN → CHECKED_OUT` i `ACTIVE → CANCELLED`. Po każdej akcji odświeżyć szczegóły, listę pobytów i dane pokoju. Zakończone i anulowane pobyty pozostawić w historii.
+- [x] W szczegółach pokazać dozwolone akcje według statusu i dat pobytu. Na mockach umożliwić zameldowanie w dniu przyjazdu i wymeldowanie po zameldowaniu. Potwierdzić reguły czasowe z backendem.
+- [x] Obsłużyć przejścia `ACTIVE → CHECKED_IN → CHECKED_OUT` i `ACTIVE → CANCELLED`. Po każdej akcji odświeżyć szczegóły, listę pobytów i dane pokoju. Zakończone i anulowane pobyty pozostawić w historii.
 
 ## 4. Panel administratora
 
 - [x] **Pokoje** – lista, filtrowanie i usuwanie z potwierdzeniem. Obsłużyć odmowę usunięcia pokoju z bieżącymi lub przyszłymi rezerwacjami.
-- [x] **Dodawanie i edycja pokoju** – wspólny ekran z unikalnym numerem, typem, ceną za noc i opcjonalnym opisem. Przy edycji wczytać dane i zablokować zmianę numeru. Po zapisie odświeżyć listę i wyświetlić potwierdzenie. Przy anulowaniu zachować filtry.
+- [x] **Dodawanie i edycja pokoju** – wspólny ekran z unikalnym numerem, typem, ceną za noc i opisem wymaganym przez API (opcjonalnym w demo). Przy edycji wczytać dane i zablokować zmianę numeru. Po zapisie odświeżyć listę i wyświetlić potwierdzenie. Przy anulowaniu zachować filtry.
+- [x] **Kalendarz dostępności w edycji pokoju** – miesięczny widok z `GET /api/rooms/{number}/availability`, wyszarzenie zajętych nocy, zmiana miesiąca i odświeżanie bez utraty zmian. Sprawdzono w przeglądarce dla pokoju 102.
 - [x] **Rezerwacje** – lista wszystkich pobytów, wyszukiwanie po e-mailu gościa, kodzie lub numerze pokoju, filtry po dniach pobytu i statusie, szczegóły oraz anulowanie po potwierdzeniu.
-- [ ] Uzgodnić możliwość dodawania i zmiany pobytu w imieniu gościa.
-- [x] **Użytkownicy** – lista kont demonstracyjnych i zarejestrowanych gości, wyszukiwanie po imieniu, nazwisku lub e-mailu, filtr roli i przejście do rezerwacji wybranego gościa.
-- [ ] Ustalić, które operacje na kontach udostępni backend, a które pozostaną w Keycloaku. Na tej podstawie dodać dostępne akcje.
+- [ ] Uzgodnić możliwość zmiany terminu istniejącej rezerwacji przez administratora.
+- [x] **Użytkownicy** – lista kont gości i administratorów tylko do odczytu, podgląd roli i stanu konta, wyszukiwanie po imieniu, nazwisku lub e-mailu, filtr roli i przejście do rezerwacji wybranego gościa.
 
 ## 5. Podłączanie backendu
 
@@ -75,12 +75,17 @@ Ustalenia można prowadzić równolegle z pierwszym demo. Podłączać kolejne f
 | Pokoje | Uzgodnić parametry dat, typu i cen, format odpowiedzi, walutę oraz sposób zwracania kosztu pobytu. |
 | Rezerwacje | Uzgodnić tworzenie, listę własnych pobytów, szczegóły, anulowanie, check-in i check-out. Potwierdzić nazwy statusów, format dat, strefę czasową hotelu i odpowiedź przy konflikcie terminu. |
 | WebSocket | Ustalić adres, protokół, uwierzytelnianie sesji na web i mobile, zakres subskrypcji oraz format zdarzeń emitowanych po zatwierdzeniu zmian przez serwer. |
-| Administrator | Ustalić operacje i uprawnienia dla pokoi, użytkowników i rezerwacji oraz format list i błędów. |
+| Administrator | Zarządzanie pokojami i rezerwacjami oraz odczyt listy użytkowników. Ustalić format list i błędów. |
 
 - [x] **Sesja przez Keycloak** – `--dart-define=AUTH_MODE=keycloak` (domyślnie `demo`). Logowanie i rejestracja (`prompt=create`) na stronie Keycloaka (pakiet `oidc`, Authorization Code + PKCE), rola z `realm_access.roles` w access tokenie, sesja przywracana po odświeżeniu, wylogowanie kończy sesję w Keycloaku. Realm `hotel`, klient `hotel-frontend`, adresy powrotu: web `<adres>/redirect.html`, mobile `pl.tim.hotel:/oauth2redirect`. Sprawdzone w przeglądarce z lokalnym Keycloakiem i backendem; na telefonie jeszcze nie.
-- [ ] Dodać konfigurację adresów HTTP i WebSocket oraz trybu `mock` / `api`. W trybie API podmienić implementacje zdalnych repozytoriów, sesji i źródła zdarzeń. Przy awarii API wyświetlić błąd bez przełączania na fikcyjne dane.
+- [x] **Flutter Web w lokalnym Docker Compose** – nginx serwuje aplikację na porcie `WEB_PORT` (domyślnie 3000) i przekazuje `/api/` do backendu. Na porcie 3001 sprawdzono logowanie przez Keycloak, powrót do panelu gościa i otwarcie formularza rejestracji.
+- [x] **REST API gościa** – w trybie `keycloak` podłączyć wyszukiwanie pokoi, listę własnych rezerwacji, rezerwowanie, anulowanie, zameldowanie i wymeldowanie. Obsłużyć `API_BASE_URL` i błędy bez przełączania na dane demonstracyjne. Sprawdzone w przeglądarce z Keycloakiem i backendem.
+- [x] **REST API pokoi administratora** – pobrać pełną listę oraz dostępność na dziś. Podłączyć dodawanie, edycję i usuwanie. Sprawdzono w przeglądarce zmianę ceny widoczną u gościa oraz odmowę usunięcia pokoju z aktywną rezerwacją.
+- [x] **REST API rezerwacji administratora** – lista wszystkich pobytów, wyszukiwanie i filtrowanie, anulowanie, zameldowanie i wymeldowanie po potwierdzeniu. W dwóch sesjach przeglądarki sprawdzono, że po ponownym pobraniu danych gość widzi statusy zmienione przez administratora.
+- [x] **REST API użytkowników** – lista kont z Keycloaka, wyszukiwanie i filtr roli, odświeżanie i przejście do rezerwacji po ID gościa. Sprawdzono dostęp administratora i odmowę dostępu dla gościa oraz bez tokena.
+- [ ] Skonfigurować adres WebSocket i źródło zdarzeń.
 - [ ] Obsłużyć błędy walidacji, brak sesji, brak uprawnień, brak zasobu, konflikt i utratę połączenia. Sprawdzić dostęp z przeglądarki na porcie 3000 oraz z urządzenia mobilnego.
-- [ ] Zaktualizować [README klienta](README.md) o uruchamianie obu trybów, konfigurację i scenariusze demonstracyjne.
+- [x] Zaktualizować [README klienta](README.md) o uruchamianie obu trybów, konfigurację i scenariusze demonstracyjne.
 
 ### HTTP i WebSocket – aktualizacja otwartych ekranów
 
@@ -93,7 +98,7 @@ Ustalenia można prowadzić równolegle z pierwszym demo. Podłączać kolejne f
 ## 6. Weryfikacja każdego etapu
 
 - [ ] **Testy jednostkowe domeny** – sprawdzić filtry, liczenie nocy i kwot, kolizje i sąsiadujące terminy, izolację kont oraz dozwolone i zabronione przejścia statusów.
-- [ ] **Testy jednostkowe zapisanych wyszukiwań** – z atrapą repozytorium sprawdzić walidację, wybór konta i odtworzenie filtrów po upływie terminu. Osobno przetestować zapis, odczyt po ponownym otwarciu, edycję i usuwanie w rzeczywistej testowej bazie SQLite.
+- [x] **Testy jednostkowe zapisanych wyszukiwań** – z atrapą repozytorium sprawdzić walidację, wybór konta i odtworzenie filtrów po upływie terminu. Osobno przetestować zapis, odczyt po ponownym otwarciu, edycję i usuwanie w rzeczywistej testowej bazie SQLite.
 - [ ] **Testy jednostkowe zdarzeń** – na kontrolowanym strumieniu sprawdzić parsowanie, odświeżenie dla właściwego terminu, zignorowanie obcego zakresu dat, ponowne połączenie i zatrzymanie aktualizacji po wylogowaniu.
 - [ ] **Test integracyjny HTTP i WebSocket** – otworzyć te same wyniki w dwóch sesjach. Po rezerwacji przez A pokój znika u B bez ręcznego odświeżania. Odłączyć WebSocket u B, anulować pobyt u A i sprawdzić powrót pokoju po ponownym połączeniu B.
 - [ ] Testami widgetów objąć nawigację według roli, formularze, komunikaty błędów i blokadę podwójnego zapisu. Sprawdzić ręcznie układ na telefonie i w przeglądarce.

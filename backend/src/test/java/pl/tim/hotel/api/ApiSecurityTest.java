@@ -9,6 +9,13 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import pl.tim.hotel.support.ApiTest;
 import pl.tim.hotel.support.TestTokens;
+import pl.tim.hotel.user.KeycloakDirectory;
+import pl.tim.hotel.user.UserResponse;
+
+import java.util.List;
+
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
@@ -35,6 +42,9 @@ class ApiSecurityTest {
 
     @MockitoBean
     private JwtDecoder jwtDecoder;
+
+    @MockitoBean
+    private KeycloakDirectory directory;
 
     @BeforeEach
     void setUpTokens() {
@@ -95,6 +105,25 @@ class ApiSecurityTest {
     void adminEndpointsAllowedForAdmin() throws Exception {
         mockMvc.perform(as(ADMIN, get("/api/admin/reservations")))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void directoryRequiresAdministratorBeforeContactingKeycloak() throws Exception {
+        mockMvc.perform(get("/api/admin/users")).andExpect(status().isUnauthorized());
+        mockMvc.perform(as(ANNA, get("/api/admin/users"))).andExpect(status().isForbidden());
+        verifyNoInteractions(directory);
+    }
+
+    @Test
+    void adminCanListAccountsWithoutBookings() throws Exception {
+        when(directory.users()).thenReturn(List.of(
+                new UserResponse("id-1", "Ola Kot", "ola@example.com", "GUEST", true)));
+        mockMvc.perform(as(ADMIN, get("/api/admin/users")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value("id-1"))
+                .andExpect(jsonPath("$[0].name").value("Ola Kot"))
+                .andExpect(jsonPath("$[0].role").value("GUEST"))
+                .andExpect(jsonPath("$[0].enabled").value(true));
     }
 
     @Test

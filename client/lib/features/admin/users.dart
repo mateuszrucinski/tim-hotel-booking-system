@@ -1,16 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/admin_users_repository.dart';
 import '../auth/account.dart';
+import '../load_error.dart';
 
 class AdminUsers extends StatefulWidget {
   const AdminUsers({
     super.key,
-    required this.searchUsers,
+    required this.repository,
     required this.onShowReservations,
   });
 
-  final List<DemoAccount> Function(String query, Role? role) searchUsers;
-  final ValueChanged<DemoAccount> onShowReservations;
+  final AdminUsersRepository repository;
+  final ValueChanged<Account> onShowReservations;
 
   @override
   State<AdminUsers> createState() => _AdminUsersState();
@@ -19,6 +21,14 @@ class AdminUsers extends StatefulWidget {
 class _AdminUsersState extends State<AdminUsers> {
   final search = TextEditingController();
   Role? role;
+  late Future<List<Account>> accounts = widget.repository.users();
+
+  void refresh() {
+    final next = widget.repository.users();
+    setState(() {
+      accounts = next;
+    });
+  }
 
   @override
   void dispose() {
@@ -32,9 +42,20 @@ class _AdminUsersState extends State<AdminUsers> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      FutureBuilder<List<Account>>(future: accounts, builder: buildList);
+
+  Widget buildList(
+    BuildContext context,
+    AsyncSnapshot<List<Account>> snapshot,
+  ) {
     final green = Theme.of(context).colorScheme.primary;
-    final users = widget.searchUsers(search.text, role);
+    final busy = snapshot.connectionState != ConnectionState.done;
+    final users = filterUsers(
+      snapshot.data ?? const <Account>[],
+      query: search.text,
+      role: role,
+    );
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
@@ -52,9 +73,26 @@ class _AdminUsersState extends State<AdminUsers> {
               ),
             ),
             const SizedBox(height: 12),
-            Text(
-              'Użytkownicy · ${users.length}',
-              style: TextStyle(fontFamily: 'serif', color: green, fontSize: 32),
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  snapshot.hasData
+                      ? 'Użytkownicy · ${users.length}'
+                      : 'Użytkownicy',
+                  style: TextStyle(
+                    fontFamily: 'serif',
+                    color: green,
+                    fontSize: 32,
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Odśwież użytkowników',
+                  onPressed: busy ? null : refresh,
+                  icon: const Icon(Icons.refresh),
+                ),
+              ],
             ),
             const SizedBox(height: 22),
             LayoutBuilder(
@@ -110,7 +148,11 @@ class _AdminUsersState extends State<AdminUsers> {
                 child: const Text('Wyczyść filtry'),
               ),
             ),
-            if (users.isEmpty)
+            if (busy)
+              const LinearProgressIndicator()
+            else if (snapshot.hasError)
+              LoadError(snapshot.error!, refresh)
+            else if (users.isEmpty)
               const Padding(
                 padding: EdgeInsets.all(24),
                 child: Text(
@@ -133,8 +175,8 @@ class _AdminUsersState extends State<AdminUsers> {
 class _UserCard extends StatelessWidget {
   const _UserCard({required this.user, required this.onShowReservations});
 
-  final DemoAccount user;
-  final ValueChanged<DemoAccount> onShowReservations;
+  final Account user;
+  final ValueChanged<Account> onShowReservations;
 
   @override
   Widget build(BuildContext context) {
@@ -171,7 +213,12 @@ class _UserCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(user.name, style: theme.textTheme.titleMedium),
-                  Text(user.email),
+                  if (user.email.isNotEmpty) Text(user.email),
+                  if (!user.enabled)
+                    Text(
+                      'Konto wyłączone',
+                      style: TextStyle(color: theme.colorScheme.error),
+                    ),
                   const SizedBox(height: 6),
                   Wrap(
                     alignment: WrapAlignment.spaceBetween,

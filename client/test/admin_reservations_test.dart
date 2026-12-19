@@ -1,4 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hotel_booking_frontend/data/hotel_api.dart';
+import 'package:hotel_booking_frontend/data/reservations_repository.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:hotel_booking_frontend/dashboard.dart';
 import 'package:hotel_booking_frontend/features/auth/account.dart';
 import 'package:hotel_booking_frontend/features/rooms/catalog.dart';
@@ -131,4 +137,74 @@ void main() {
     await tap(tester, 'Wyczyść filtry');
     expect(find.text('Rezerwacje · 5'), findsOneWidget);
   });
+
+  testWidgets(
+    'Panel API na telefonie ponawia odczyt i odświeża status po konflikcie bez utraty filtrów',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(375, 740));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final now = DateUtils.dateOnly(DateTime.now());
+      final data = {
+        'code': 'HP-8900',
+        'roomNumber': 801,
+        'roomType': 'DOUBLE',
+        'guest': {'name': 'Ewa Wiśniewska', 'email': 'ewa@example.com'},
+        'totalPrice': 345.67,
+        ...stayDates(Stay(now, DateUtils.addDaysToDate(now, 1))),
+        'status': 'ACTIVE',
+      };
+      var loads = 0;
+      final client = MockClient((req) async {
+        if (req.method == 'GET') {
+          if (++loads == 1) return http.Response('offline', 502);
+          return http.Response.bytes(utf8.encode(jsonEncode([data])), 200);
+        }
+        if (req.url.path.endsWith('/cancel')) {
+          data['status'] = 'CHECKED_IN';
+          return http.Response.bytes(
+            utf8.encode('{"detail":"Gość już się zameldował."}'),
+            409,
+          );
+        }
+        data['status'] = 'CHECKED_OUT';
+        return http.Response.bytes(utf8.encode(jsonEncode(data)), 200);
+      });
+      final api = HotelApi(
+        Uri.parse('https://hotel.example.com/api/'),
+        client,
+        () async => 'token',
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Dashboard(
+            DemoAccount.admin,
+            RoomCatalog.demo(now),
+            adminReservations: ApiReservationsRepository.admin(api),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tap(tester, 'Rezerwacje');
+      expect(find.text('HP-1001'), findsNothing);
+      await tap(tester, 'Spróbuj ponownie');
+      await tester.enterText(find.byType(TextField), 'wiśniewska');
+      await tester.pumpAndSettle();
+      expect(find.text('345,67 zł'), findsOneWidget);
+      await tap(tester, 'HP-8900');
+      expect(find.text('Zamelduj gościa'), findsOneWidget);
+      await tap(tester, 'Anuluj rezerwację');
+      await tap(tester, 'Tak, anuluj');
+      expect(find.text('Gość już się zameldował.'), findsOneWidget);
+      expect(find.text('wiśniewska'), findsOneWidget);
+      expect(find.text('Zameldowano'), findsOneWidget);
+      expect(find.text('Anuluj rezerwację'), findsNothing);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await tap(tester, 'Wymelduj gościa');
+      await tap(tester, 'Tak, wymelduj');
+      expect(find.text('Wymeldowano'), findsOneWidget);
+      expect(find.text('Wymelduj gościa'), findsNothing);
+      expect(loads, 4);
+    },
+  );
 }

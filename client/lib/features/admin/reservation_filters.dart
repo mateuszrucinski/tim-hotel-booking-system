@@ -3,6 +3,8 @@ import '../rooms/catalog.dart';
 enum ReservationStatus {
   current('Bieżąca'),
   upcoming('Nadchodząca'),
+  checkedIn('Zameldowano'),
+  checkedOut('Wymeldowano'),
   completed('Zakończona'),
   cancelled('Anulowana');
 
@@ -10,10 +12,15 @@ enum ReservationStatus {
   final String label;
 
   static ReservationStatus of(Reservation booking, DateTime today) =>
-      switch (booking.period(today)) {
-        Period.current => current,
-        Period.upcoming => upcoming,
-        Period.history => booking.cancelled ? cancelled : completed,
+      switch (booking.status) {
+        BookingStatus.checkedIn => checkedIn,
+        BookingStatus.checkedOut => checkedOut,
+        BookingStatus.cancelled => cancelled,
+        BookingStatus.active => switch (booking.period(today)) {
+          Period.current => current,
+          Period.upcoming => upcoming,
+          Period.history => completed,
+        },
       };
 }
 
@@ -22,17 +29,23 @@ List<Reservation> filterReservations(
   required DateTime today,
   String query = '',
   String? guestEmail,
+  String? guestId,
   ReservationStatus? status,
   Stay? dates,
 }) {
   final text = query.trim().toLowerCase();
   final results = bookings.where((booking) {
-    if (guestEmail != null && booking.owner != guestEmail) return false;
+    if (guestId != null && booking.guestId != guestId) return false;
+    if (guestEmail != null &&
+        booking.owner.toLowerCase() != guestEmail.toLowerCase()) {
+      return false;
+    }
     if (status != null && ReservationStatus.of(booking, today) != status) {
       return false;
     }
     if (dates != null && !booking.stay.overlaps(dates)) return false;
     return booking.owner.toLowerCase().contains(text) ||
+        (booking.guestName?.toLowerCase().contains(text) ?? false) ||
         booking.code.toLowerCase().contains(text) ||
         booking.room.number.toString().contains(text);
   }).toList();

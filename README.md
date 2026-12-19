@@ -2,7 +2,7 @@
 
 ## Opis projektu
 
-Aplikacja umożliwia klientom hotelu założenie konta i przeglądanie dostępnych pokoi z filtrowaniem po typie pokoju i przedziale cenowym. Klient może zarezerwować wybrany pokój na określony termin, sprawdzić swoje rezerwacje, zrobić zameldowanie i wymeldowanie (check-in/check-out) oraz anulować rezerwację. System pilnuje stanu pokoi (dostępny, zarezerwowany, zajęty), żeby nie dało się zarezerwować tego samego pokoju dwa razy w tym samym terminie. Administrator może dodawać, edytować i usuwać pokoje oraz zarządzać użytkownikami i rezerwacjami.
+Aplikacja umożliwia klientom hotelu założenie konta i przeglądanie dostępnych pokoi z filtrowaniem po typie pokoju i przedziale cenowym. Klient może zarezerwować wybrany pokój na określony termin, sprawdzić swoje rezerwacje, zrobić zameldowanie i wymeldowanie (check-in/check-out) oraz anulować rezerwację. System pilnuje stanu pokoi (dostępny, zarezerwowany, zajęty), żeby nie dało się zarezerwować tego samego pokoju dwa razy w tym samym terminie. Administrator może dodawać, edytować i usuwać pokoje oraz zarządzać rezerwacjami i przeglądać listę użytkowników.
 
 ## Stack technologiczny
 
@@ -86,7 +86,7 @@ W katalogu `hotel-booking-system-production/` leży wcześniejszy projekt, na kt
 
 1. **Rezerwacja na termin.** Wzorzec ma tylko jeden globalny stan pokoju (`RoomState`), bez dat. Trzeba dodać `startDate` / `endDate` w rezerwacji i sprawdzać nakładanie się terminów (zapytanie w repozytorium + walidacja w serwisie, najlepiej też ograniczenie w bazie), żeby nie dało się zarezerwować tego samego pokoju dwa razy w tym samym terminie.
 2. **Anulowanie rezerwacji przez klienta.** Teraz usuwać rezerwacje może tylko admin. Lepiej dodać status rezerwacji (np. `ACTIVE`, `CANCELLED`, `CHECKED_IN`, `CHECKED_OUT`) zamiast fizycznego usuwania.
-3. **Pełne REST API dla aplikacji mobilnej.** Dziś logika jest wołana bezpośrednio z widoków Vaadina. Potrzebujemy endpointów m.in. do: filtrowania pokoi, rezerwacji, „moich rezerwacji”, check-in/out, anulowania, CRUD pokoi i zarządzania użytkownikami / rezerwacjami (admin). Do tego DTO zamiast zwracania encji i globalny `@ControllerAdvice` do obsługi błędów (np. `RoomNotFoundException` → 404).
+3. **Pełne REST API dla aplikacji mobilnej.** Dziś logika jest wołana bezpośrednio z widoków Vaadina. Potrzebujemy endpointów m.in. do: filtrowania pokoi, rezerwacji, „moich rezerwacji”, check-in/out, anulowania, CRUD pokoi, przeglądania użytkowników i zarządzania rezerwacjami (admin). Do tego DTO zamiast zwracania encji i globalny `@ControllerAdvice` do obsługi błędów (np. `RoomNotFoundException` → 404).
 4. **Integracja z Keycloakiem.** Realm, klient dla aplikacji Flutter, role `GUEST` / `ADMIN`, konfiguracja `spring-boot-starter-oauth2-resource-server`.
 5. **Spójność stanu pokoju.** Zmiany stanu pokoju i rezerwacji powinny dziać się w jednej transakcji w serwisie, a nie w widoku (dziś np. check-in zmienia stan pokoju w `ReservationRoomDetailsView`).
 6. **Rest Repositories (Spring Data REST)** są w naszym stacku. Można ich użyć do prostego CRUD-a admina, a logikę rezerwacji zostawić w zwykłych kontrolerach.
@@ -122,19 +122,30 @@ Docelowy backend to Spring Boot 4.2 (Java 21) w `backend/`, bez UI. Działa jako
 
 Realm `hotel` jest w repo ([`keycloak/import/hotel-realm.json`](keycloak/import/hotel-realm.json)) i importuje się sam przy starcie kontenera. Zawiera role `GUEST` i `ADMIN` (nowe konta dostają `GUEST`), klientów `hotel-frontend` (aplikacja), `hotel-swagger` (przycisk *Authorize* w Swagger UI) i `hotel-dev` (tylko do testów z curl/Postmana) oraz konta z [client/KONTA.md](client/KONTA.md) (`anna@example.com`, `jan@example.com`, `admin@example.com`, hasło `demo123`). Konta mają w realmie stałe ID, żeby przykładowe rezerwacje w backendzie należały do Anny i Jana.
 
-Po zmianie pliku realmu Keycloak trzeba utworzyć od nowa (`docker compose up -d --force-recreate keycloak`), bo istniejącego realmu import nie nadpisuje.
+Do odczytu kont backend używa klienta `hotel-directory` z kontem serwisowym. Frontend przekazuje do backendu token zalogowanego administratora. Sekret klienta jest dostępny wyłącznie po stronie serwera. Zarządzanie rolami, hasłami i blokowaniem kont pozostaje w konsoli Keycloaka.
+
+**Istniejący realm** nie zostanie nadpisany przy imporcie. Aby zachować konta, dodaj w realmie `hotel` poufnego klienta OpenID Connect `hotel-directory` z włączonym kontem serwisowym i wyłączonymi przepływami logowania użytkownika. Dodaj opcjonalny zakres klienta `kc-admin-api`, przypisz kontu serwisowemu rolę klienta `realm-management` o nazwie `view-users` i ustaw w backendzie `HOTEL_DIRECTORY_SECRET` zgodny z sekretem klienta. Przy zmianie sekretu zaktualizuj oba miejsca.
+
+**Uwaga na dane lokalne.** Odtworzenie kontenera Keycloaka w lokalnym Compose usuwa konta dodane po imporcie. Restart backendu usuwa zmiany pokoi i rezerwacji. Po zmianach konfiguracji `docker compose up --build` może odtworzyć oba kontenery.
 
 ### Uruchomienie
 
-Całość w Dockerze (z głównego katalogu repo):
+Z głównego katalogu repozytorium uruchom Flutter Web, Keycloak i backend. Docker zbuduje frontend bez lokalnej instalacji Fluttera.
 
 ```bash
 docker compose up --build
 ```
 
+- **Aplikacja** – [http://localhost:3000](http://localhost:3000). Użyj adresu z `localhost`, który jest zarejestrowany w Keycloaku.
 - Keycloak: `http://localhost:8180` (konsola admina: `admin` / `admin`)
 - API: `http://localhost:8080`
 - **Swagger UI: `http://localhost:8080/swagger-ui.html`** – opis wszystkich endpointów; *Authorize* loguje przez Keycloak, potem *Try it out* wywołuje API z tokenem.
+
+Kontener `web` czeka na gotowość Keycloaka. Nginx serwuje aplikację przez HTTP i przekazuje żądania `/api/` do backendu. Logowanie i rejestracja działają przez Keycloak. Oba panele gościa oraz wszystkie trzy zakładki administratora korzystają z REST API.
+
+Jeśli port 3000 zajmuje lokalny Flutter, uruchom `WEB_PORT=3001 docker compose up --build` i otwórz [http://localhost:3001](http://localhost:3001). Możesz też zapisać `WEB_PORT=3001` w pliku `.env`. Wybierz port przed pierwszym uruchomieniem. Zmiana portu powoduje odtworzenie lokalnego kontenera Keycloaka i utratę kont dodanych po imporcie.
+
+Po zmianach we frontendzie lub zmianie `KC_HOSTNAME` przebuduj obraz poleceniem `docker compose up -d --build web`. Jeśli ustawiasz `WEB_PORT` w poleceniu, podawaj go przy każdym uruchomieniu.
 
 Backend lokalnie (np. z IDE), z Keycloakiem z Dockera:
 
@@ -162,6 +173,7 @@ Pełny opis (pola, przykłady, kody błędów) jest w Swagger UI i pod `/v3/api-
 | `POST /api/reservations/{code}/cancel` | właściciel, ADMIN | anulowanie przed zameldowaniem |
 | `POST /api/reservations/{code}/check-in` | właściciel, ADMIN | zameldowanie, od dnia przyjazdu do dnia przed wyjazdem |
 | `POST /api/reservations/{code}/check-out` | właściciel, ADMIN | wymeldowanie zameldowanego gościa |
+| `GET /api/admin/users` | ADMIN | konta hotelowe z Keycloaka, również bez rezerwacji (ID, nazwa, e-mail, rola, aktywność konta) |
 | `GET /api/admin/reservations?status=&roomNumber=` | ADMIN | wszystkie rezerwacje |
 | `POST /api/admin/rooms`, `PUT`/`DELETE /api/admin/rooms/{number}` | ADMIN | dodawanie, edycja, usuwanie pokoi |
 
@@ -214,6 +226,8 @@ Pokoje i rezerwacje są na razie **w pamięci** – znikają po restarcie, a prz
 |---|---|---|
 | `KEYCLOAK_ISSUER_URI` | `http://localhost:8180/realms/hotel` | Musi być równy claimowi `iss`, czyli publicznemu adresowi Keycloaka. |
 | `KEYCLOAK_JWK_SET_URI` | `<issuer>/protocol/openid-connect/certs` | Skąd pobrać klucze publiczne. W Dockerze adres wewnętrzny `http://keycloak:8080/...`. |
+| `KEYCLOAK_BASE_URL` | `http://localhost:8180` | Adres Keycloaka dla backendu, w Compose `http://keycloak:8080` (na serwerze z dopiskiem `/auth`). |
+| `HOTEL_DIRECTORY_SECRET` | `local-demo-directory` lokalnie | Wspólny sekret klienta `hotel-directory` i backendu. Na serwerze ustaw własną wartość w `.env` przed importem realmu. |
 | `KEYCLOAK_AUDIENCE` | `hotel-api` | Wymagany odbiorca tokena. |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:3000` | Adresy frontendu (lista po przecinku). |
 | `APP_STORAGE` | `memory` | Gdzie są pokoje i rezerwacje; `memory` = w pamięci. |
@@ -318,22 +332,23 @@ Do korzystania z funkcjonalności wymagających komunikacji z API konieczne jest
 
 ### Logowanie przez Keycloak
 
-Domyślnie aplikacja działa w trybie demonstracyjnym (formularz i konta z [KONTA.md](client/KONTA.md), bez serwera). Logowanie przez Keycloak włącza się przy uruchomieniu:
+Przy uruchamianiu przez `flutter run` aplikacja domyślnie działa w trybie demonstracyjnym (formularz i konta z [KONTA.md](client/KONTA.md), bez serwera). W Docker Compose logowanie przez Keycloak jest już włączone. Aby włączyć je także w lokalnym Flutterze, wykonaj poniższe polecenia.
 
 ```bash
-docker compose up keycloak            # z katalogu głównego repo
+docker compose up -d keycloak backend   # z katalogu głównego repo
 cd client
 flutter run -d chrome --web-port=3000 --dart-define=AUTH_MODE=keycloak
 ```
 
-Port 3000 jest ważny: tylko taki adres powrotu jest dozwolony w realmie. Przyciski „Zaloguj się” i „Zarejestruj się” otwierają stronę Keycloaka w nowej karcie. Po zalogowaniu karta wraca na `redirect.html` i sama się zamyka. Sesja przetrwa odświeżenie strony, a „Wyloguj” kończy ją też w Keycloaku.
+Keycloak dopuszcza powrót na `http://localhost:3000` oraz na adres ustawiony przez `WEB_PORT` w Compose. Przyciski „Zaloguj się” i „Zarejestruj się” otwierają stronę Keycloaka w nowej karcie. Po zalogowaniu karta wraca na `redirect.html` i sama się zamyka. Sesja przetrwa odświeżenie strony, a „Wyloguj” kończy ją też w Keycloaku.
 
 | `--dart-define` | Domyślnie | Opis |
 |---|---|---|
-| `AUTH_MODE` | `demo` | `demo` albo `keycloak` |
+| `AUTH_MODE` | `demo` | Lokalne demo albo `keycloak` z REST API dla gościa oraz zarządzania pokojami i rezerwacjami |
+| `API_BASE_URL` | `http://localhost:8080/api/` | Adres API wraz z `/api/`. Obraz Docker używa ścieżki `/api/` względem adresu strony. |
 | `KEYCLOAK_ISSUER` | `http://localhost:8180/realms/hotel` | Adres realmu; może być ścieżką względną (wersja za nginx) |
 | `KEYCLOAK_CLIENT_ID` | `hotel-frontend` | Klient w Keycloaku |
 
-**Telefon (Android) z lokalnym Keycloakiem:** przekieruj port, żeby `localhost` w telefonie wskazywał na komputer (`adb reverse tcp:8180 tcp:8180`), i uruchom aplikację z `--dart-define=AUTH_MODE=keycloak`. Po zalogowaniu przeglądarka wraca do aplikacji przez `pl.tim.hotel:/oauth2redirect`. Z wdrożonym serwerem podaj `--dart-define=KEYCLOAK_ISSUER=https://<domena>/auth/realms/hotel`.
+**Telefon (Android) z lokalnym Keycloakiem:** przekieruj porty Keycloaka i API na komputer (`adb reverse tcp:8180 tcp:8180` oraz `adb reverse tcp:8080 tcp:8080`), i uruchom aplikację z `--dart-define=AUTH_MODE=keycloak`. Po zalogowaniu przeglądarka wraca do aplikacji przez `pl.tim.hotel:/oauth2redirect`. Z wdrożonym serwerem podaj `--dart-define=KEYCLOAK_ISSUER=https://<domena>/auth/realms/hotel` i `--dart-define=API_BASE_URL=https://<domena>/api/`.
 
 Plik `client/web/redirect.html` pochodzi z pakietu `oidc` (`example/web/redirect.html`). Przy aktualizacji pakietu skopiuj go ponownie.

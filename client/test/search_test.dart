@@ -1,3 +1,4 @@
+import 'package:hotel_booking_frontend/data/guest_repository.dart';
 import 'package:hotel_booking_frontend/features/rooms/catalog.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hotel_booking_frontend/features/rooms/search.dart';
@@ -9,7 +10,10 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: RoomSearch(
-            catalog: RoomCatalog.demo(DateTime.now()),
+            repository: DemoGuestRepository(
+              RoomCatalog.demo(DateTime.now()),
+              'anna@example.com',
+            ),
             onBook: (_, _) {},
           ),
         ),
