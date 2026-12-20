@@ -4,6 +4,7 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 import pl.tim.hotel.reservation.Reservation;
 import pl.tim.hotel.reservation.ReservationRepository;
 import pl.tim.hotel.reservation.ReservationStatus;
@@ -43,6 +44,7 @@ public class DemoData implements ApplicationRunner {
     }
 
     @Override
+    @Transactional
     public void run(ApplicationArguments args) {
         if (!rooms.findAll().isEmpty()) {
             return;

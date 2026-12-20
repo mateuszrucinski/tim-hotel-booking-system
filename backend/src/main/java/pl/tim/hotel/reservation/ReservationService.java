@@ -1,6 +1,7 @@
 package pl.tim.hotel.reservation;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import pl.tim.hotel.error.ApiException;
 import pl.tim.hotel.room.Room;
 import pl.tim.hotel.room.RoomRepository;
@@ -35,11 +36,13 @@ public class ReservationService {
     }
 
     /** Rezerwacje zalogowanego gościa. */
+    @Transactional(readOnly = true)
     public List<Reservation> mine(CurrentUser user) {
         return reservations.findByGuestId(user.id());
     }
 
     /** Wszystkie rezerwacje – dla administratora, opcjonalnie tylko w danym stanie lub pokoju. */
+    @Transactional(readOnly = true)
     public List<Reservation> all(ReservationStatus status, Integer roomNumber) {
         return reservations.findAll().stream()
                 .filter(r -> status == null || r.status() == status)
@@ -51,18 +54,20 @@ public class ReservationService {
      * Rezerwacja o danym kodzie. Cudza rezerwacja wygląda dla gościa tak, jakby nie istniała
      * (404, nie 403), żeby nie dało się zgadywać kodów innych osób.
      */
+    @Transactional(readOnly = true)
     public Reservation get(String code, CurrentUser user) {
         return reservations.findByCode(code)
                 .filter(r -> user.canAccess(r.guestId()))
                 .orElseThrow(() -> notFound(code));
     }
 
+    @Transactional
     public synchronized Reservation create(CurrentUser user, int roomNumber, LocalDate checkIn, LocalDate checkOut) {
         StayRules.requireValidRange(checkIn, checkOut);
         if (checkIn.isBefore(today())) {
             throw ApiException.badRequest("STAY_IN_PAST", "Data przyjazdu nie może być w przeszłości.");
         }
-        Room room = rooms.findByNumber(roomNumber)
+        Room room = rooms.findByNumberForUpdate(roomNumber)
                 .orElseThrow(() -> RoomService.notFound(roomNumber));
         boolean taken = reservations.findByRoomNumber(roomNumber).stream()
                 .anyMatch(r -> r.status().blocksRoom() && r.overlaps(checkIn, checkOut));
@@ -77,6 +82,7 @@ public class ReservationService {
     }
 
     /** Anulowanie przez właściciela lub administratora – tylko przed zameldowaniem. */
+    @Transactional
     public synchronized Reservation cancel(String code, CurrentUser user) {
         Reservation reservation = get(code, user);
         if (reservation.status() != ReservationStatus.ACTIVE) {
@@ -87,6 +93,7 @@ public class ReservationService {
     }
 
     /** Zameldowanie przez gościa (lub administratora) – od dnia przyjazdu do dnia przed wyjazdem. */
+    @Transactional
     public synchronized Reservation checkIn(String code, CurrentUser user) {
         Reservation reservation = get(code, user);
         if (reservation.status() != ReservationStatus.ACTIVE) {
@@ -102,6 +109,7 @@ public class ReservationService {
     }
 
     /** Wymeldowanie przez gościa (lub administratora) – tylko po zameldowaniu; wcześniejszy wyjazd jest dozwolony. */
+    @Transactional
     public synchronized Reservation checkOut(String code, CurrentUser user) {
         Reservation reservation = get(code, user);
         if (reservation.status() != ReservationStatus.CHECKED_IN) {

@@ -1,6 +1,7 @@
 package pl.tim.hotel.room;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import pl.tim.hotel.error.ApiException;
 import pl.tim.hotel.reservation.Reservation;
 import pl.tim.hotel.reservation.ReservationRepository;
@@ -28,6 +29,7 @@ public class RoomService {
     /**
      * Pokoje spełniające filtry. Gdy podano termin, zwraca tylko pokoje wolne przez cały pobyt.
      */
+    @Transactional(readOnly = true)
     public List<Room> search(RoomSearch search) {
         if ((search.checkIn() == null) != (search.checkOut() == null)) {
             throw ApiException.badRequest("STAY_INCOMPLETE", "Podaj datę przyjazdu i datę wyjazdu.");
@@ -48,6 +50,7 @@ public class RoomService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
     public Room get(int number) {
         return rooms.findByNumber(number).orElseThrow(() -> notFound(number));
     }
@@ -59,6 +62,7 @@ public class RoomService {
      * Zajęte terminy pokoju w oknie [from, to) – aktywne i trwające pobyty, które nachodzą na okno.
      * Bez danych gości, więc może to oglądać każdy zalogowany.
      */
+    @Transactional(readOnly = true)
     public RoomAvailability availability(int number, LocalDate from, LocalDate to) {
         Room room = get(number);
         if (!to.isAfter(from)) {
@@ -76,6 +80,7 @@ public class RoomService {
         return new RoomAvailability(room, from, to, occupied);
     }
 
+    @Transactional
     public synchronized Room create(Room room) {
         if (rooms.existsByNumber(room.number())) {
             throw ApiException.conflict("ROOM_NUMBER_TAKEN", "Pokój o numerze " + room.number() + " już istnieje.");
@@ -84,12 +89,14 @@ public class RoomService {
     }
 
     /** Zmienia typ, cenę i opis. Numer pokoju się nie zmienia. */
+    @Transactional
     public synchronized Room update(int number, RoomType type, BigDecimal pricePerNight, String description) {
         get(number);
         return rooms.save(new Room(number, type, pricePerNight, description));
     }
 
     /** Usuwa pokój, o ile nie ma w nim aktywnych ani trwających pobytów. */
+    @Transactional
     public synchronized void delete(int number) {
         get(number);
         boolean inUse = reservations.findByRoomNumber(number).stream()
