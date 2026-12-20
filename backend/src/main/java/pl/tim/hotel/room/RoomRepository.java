@@ -18,6 +18,11 @@ public interface RoomRepository {
 
     Optional<Room> findByNumber(int number);
 
+    /** Pobiera pokój z blokadą zapisu na czas transakcji rezerwacji. */
+    default Optional<Room> findByNumberForUpdate(int number) {
+        return findByNumber(number);
+    }
+
     boolean existsByNumber(int number);
 
     /** Dodaje nowy pokój albo nadpisuje istniejący o tym samym numerze. */

@@ -25,7 +25,7 @@ import java.time.Clock;
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
-@WebMvcTest(properties = "app.cors.allowed-origins=http://localhost:3000")
+@WebMvcTest(properties = {"app.cors.allowed-origins=http://localhost:3000", "app.storage=memory"})
 @Import({KeycloakDirectory.class, SecurityConfig.class, SecurityProblemHandler.class, RoomService.class, ReservationService.class,
         InMemoryRoomRepository.class, InMemoryReservationRepository.class, ApiTest.FixedClock.class})
 public @interface ApiTest {
