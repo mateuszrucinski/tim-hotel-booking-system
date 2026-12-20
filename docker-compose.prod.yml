@@ -2,7 +2,7 @@
 #
 #   1. cp .env.prod .env   i uzupełnij hasła oraz PUBLIC_URL (lub wstrzyknij przez GitHub Actions)
 #   2. certyfikat TLS w deploy/certs/fullchain.pem i deploy/certs/privkey.pem (README: „Wdrożenie”)
-#   3. docker compose -f docker-compose.prod.yml up -d --build
+#   3. docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d
 #
 # Na zewnątrz wystawiony jest tylko nginx (porty 80/443). Keycloak, backend i baza są
 # dostępne wyłącznie w sieci dockera.
@@ -56,7 +56,7 @@ services:
         condition: service_healthy
 
   backend:
-    build: ./backend
+    image: ghcr.io/mateuszrucinski/tim-hotel-booking-system/backend:${IMAGE_TAG:-latest}
     restart: unless-stopped
     environment:
       KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI}
@@ -80,14 +80,7 @@ services:
         condition: service_started
 
   web:
-    build:
-      context: .
-      dockerfile: client/Dockerfile
-      args:
-        AUTH_MODE: ${AUTH_MODE}
-        API_BASE_URL: ${API_BASE_URL}
-        KEYCLOAK_ISSUER: ${KEYCLOAK_ISSUER}
-        KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID}
+    image: ghcr.io/mateuszrucinski/tim-hotel-booking-system/web:${IMAGE_TAG:-latest}
     restart: unless-stopped
     environment:
       PUBLIC_URL: ${PUBLIC_URL:?ustaw PUBLIC_URL w .env}
