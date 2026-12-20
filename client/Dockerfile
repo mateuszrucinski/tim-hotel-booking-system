@@ -18,12 +18,15 @@ COPY client/pubspec.yaml client/pubspec.lock ./
 RUN flutter pub get
 COPY client/ .
 # Na serwerze adres jest względny, lokalnie przeglądarka łączy się z Keycloakiem na porcie 8180.
+ARG AUTH_MODE=keycloak
+ARG API_BASE_URL=/api/
 ARG KEYCLOAK_ISSUER=/auth/realms/hotel
+ARG KEYCLOAK_CLIENT_ID=hotel-frontend
 RUN flutter build web --release \
-      --dart-define=AUTH_MODE=keycloak \
-      --dart-define=API_BASE_URL=/api/ \
+      --dart-define=AUTH_MODE="${AUTH_MODE}" \
+      --dart-define=API_BASE_URL="${API_BASE_URL}" \
       --dart-define=KEYCLOAK_ISSUER="${KEYCLOAK_ISSUER}" \
-      --dart-define=KEYCLOAK_CLIENT_ID=hotel-frontend
+      --dart-define=KEYCLOAK_CLIENT_ID="${KEYCLOAK_CLIENT_ID}"
 
 FROM nginx:1.30-alpine AS web
 COPY --from=build /app/build/web /usr/share/nginx/html
