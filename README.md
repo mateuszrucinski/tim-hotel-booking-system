@@ -261,7 +261,7 @@ Logowanie we Flutterze obsługuje pakiet [`oidc`](https://pub.dev/packages/oidc)
 
 Jeden adres dla aplikacji, API i logowania oznacza brak CORS, jeden certyfikat i jeden obraz frontendu pod dowolną domeną (aplikacja liczy adres Keycloaka względem własnego adresu).
 
-1. Skopiuj `.env.example` do `.env`, ustaw `PUBLIC_URL` (np. `https://hotel.example.com`) i wygeneruj hasła.
+1. Skopiuj `.env.prod` do `.env`, ustaw `PUBLIC_URL` (np. `https://hotel.example.com`) i wygeneruj hasła (lub wstrzyknij je przez GitHub Actions). Dla środowiska lokalnego gotowe wartości znajdują się w `.env.local` (`docker compose --env-file .env.local up --build`).
 2. Umieść certyfikat TLS w `deploy/certs/fullchain.pem` i `deploy/certs/privkey.pem` (np. z Let's Encrypt / certbot; katalog jest w `.gitignore`).
 3. Uruchom:
 
