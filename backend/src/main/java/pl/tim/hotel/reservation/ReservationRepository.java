@@ -19,6 +19,14 @@ public interface ReservationRepository {
 
     Optional<Reservation> findByCode(String code);
 
+    /**
+     * Pobiera rezerwację z blokadą zapisu na czas transakcji, żeby równoczesne zmiany tej samej
+     * rezerwacji (np. nowy termin i anulowanie) nie nadpisały się nawzajem.
+     */
+    default Optional<Reservation> findByCodeForUpdate(String code) {
+        return findByCode(code);
+    }
+
     /** Dodaje nową rezerwację albo nadpisuje istniejącą o tym samym kodzie. */
     Reservation save(Reservation reservation);
 

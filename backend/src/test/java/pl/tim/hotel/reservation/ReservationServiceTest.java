@@ -138,6 +138,56 @@ class ReservationServiceTest {
         assertThat(service.checkIn(code, ADMIN).status()).isEqualTo(ReservationStatus.CHECKED_IN);
     }
 
+    @Test
+    void changeDatesMovesStayAndRecalculatesPriceAtBookedRate() {
+        String code = service.create(ANNA, 201, day(2), day(5)).code();
+        rooms.save(new pl.tim.hotel.room.Room(201, DOUBLE_201.type(), BigDecimal.valueOf(999), "droższy"));
+
+        Reservation changed = service.changeDates(code, ANNA, day(10), day(12));
+
+        assertThat(changed.checkIn()).isEqualTo(day(10));
+        assertThat(changed.checkOut()).isEqualTo(day(12));
+        assertThat(changed.totalPrice()).isEqualByComparingTo("580");
+        assertThat(changed.status()).isEqualTo(ReservationStatus.ACTIVE);
+        assertThat(repository.findByCode(code)).contains(changed);
+        assertThat(service.create(JAN, 201, day(2), day(5)).code()).as("stary termin jest wolny").isNotNull();
+    }
+
+    @Test
+    void ownCurrentTermDoesNotBlockTheChangeButOthersDo() {
+        String code = service.create(ANNA, 201, day(2), day(5)).code();
+        service.create(JAN, 201, day(7), day(9));
+
+        assertThat(service.changeDates(code, ANNA, day(3), day(7)).nights()).isEqualTo(4);
+        assertCode(() -> service.changeDates(code, ANNA, day(3), day(8)), HttpStatus.CONFLICT, "ROOM_UNAVAILABLE");
+        assertThat(service.get(code, ANNA).checkOut()).as("nieudana zmiana niczego nie rusza").isEqualTo(day(7));
+    }
+
+    @Test
+    void changeDatesFollowsTheSameDateRulesAsBooking() {
+        String code = service.create(ANNA, 201, day(2), day(5)).code();
+
+        assertCode(() -> service.changeDates(code, ANNA, day(-1), day(2)), HttpStatus.BAD_REQUEST, "STAY_IN_PAST");
+        assertCode(() -> service.changeDates(code, ANNA, day(3), day(3)), HttpStatus.BAD_REQUEST, "STAY_INVALID");
+        assertCode(() -> service.changeDates(code, ANNA, day(1), day(32)), HttpStatus.BAD_REQUEST, "STAY_TOO_LONG");
+    }
+
+    @Test
+    void changeDatesOnlyByOwnerOrAdminAndBeforeCheckIn() {
+        String code = service.create(ANNA, 201, day(0), day(2)).code();
+
+        assertCode(() -> service.changeDates(code, JAN, day(1), day(3)), HttpStatus.NOT_FOUND, "RESERVATION_NOT_FOUND");
+        assertThat(service.changeDates(code, ADMIN, day(0), day(3)).guestId()).isEqualTo(ANNA.id());
+        service.checkIn(code, ANNA);
+        assertCode(() -> service.changeDates(code, ANNA, day(1), day(3)),
+                HttpStatus.CONFLICT, "RESERVATION_NOT_CHANGEABLE");
+
+        String cancelled = service.create(ANNA, 101, day(1), day(2)).code();
+        service.cancel(cancelled, ANNA);
+        assertCode(() -> service.changeDates(cancelled, ANNA, day(3), day(4)),
+                HttpStatus.CONFLICT, "RESERVATION_NOT_CHANGEABLE");
+    }
+
     private static void assertCode(ThrowingCallable call, HttpStatus status, String code) {
         assertThatThrownBy(call).isInstanceOfSatisfying(ApiException.class, ex -> {
             assertThat(ex.status()).isEqualTo(status);

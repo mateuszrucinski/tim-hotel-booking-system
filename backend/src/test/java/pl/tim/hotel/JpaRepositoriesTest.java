@@ -68,6 +68,7 @@ class JpaRepositoriesTest {
         reservations.save(r);
 
         assertThat(reservations.findByCode(code1)).contains(r);
+        assertThat(reservations.findByCodeForUpdate(code1)).contains(r);
         assertThat(reservations.findByGuestId("guest-test-1")).containsExactly(r);
         assertThat(reservations.findByRoomNumber(101)).contains(r);
     }
