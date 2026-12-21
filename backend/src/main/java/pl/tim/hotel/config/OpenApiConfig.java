@@ -40,7 +40,11 @@ public class OpenApiConfig {
                                 użytkownika, `code` – stały kod do obsługi w aplikacji (np. `ROOM_UNAVAILABLE`), \
                                 `errors` – błędy poszczególnych pól przy walidacji.
 
-                                **Daty** w formacie `RRRR-MM-DD`; `checkOut` to dzień wyjazdu (tego dnia pokój jest już wolny)."""))
+                                **Daty** w formacie `RRRR-MM-DD`; `checkOut` to dzień wyjazdu (tego dnia pokój jest już wolny).
+
+                                **Zmiany na żywo:** WebSocket `/api/ws`. Pierwsza wiadomość to \
+                                `{"type": "authenticate", "token": "<access token>"}`, potem serwer wysyła `roomChanged`, \
+                                `availabilityChanged` i `reservationChanged`. Szczegóły są w README."""))
                 .components(new Components().addSecuritySchemes(KEYCLOAK_SCHEME, new SecurityScheme()
                         .type(SecurityScheme.Type.OAUTH2)
                         .description("Logowanie przez Keycloak (Authorization Code + PKCE)")

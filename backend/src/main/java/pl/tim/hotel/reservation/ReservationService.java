@@ -1,5 +1,6 @@
 package pl.tim.hotel.reservation;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pl.tim.hotel.error.ApiException;
@@ -28,11 +29,14 @@ public class ReservationService {
     private final ReservationRepository reservations;
     private final RoomRepository rooms;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
-    public ReservationService(ReservationRepository reservations, RoomRepository rooms, Clock clock) {
+    public ReservationService(ReservationRepository reservations, RoomRepository rooms, Clock clock,
+                              ApplicationEventPublisher events) {
         this.reservations = reservations;
         this.rooms = rooms;
         this.clock = clock;
+        this.events = events;
     }
 
     /** Rezerwacje zalogowanego gościa. */
@@ -69,7 +73,7 @@ public class ReservationService {
                 .orElseThrow(() -> RoomService.notFound(roomNumber));
         requireFree(roomNumber, checkIn, checkOut, null);
         BigDecimal total = room.pricePerNight().multiply(BigDecimal.valueOf(ChronoUnit.DAYS.between(checkIn, checkOut)));
-        return reservations.save(new Reservation(reservations.nextCode(), roomNumber, room.type(),
+        return save(null, new Reservation(reservations.nextCode(), roomNumber, room.type(),
                 user.id(), user.email(), user.name(), checkIn, checkOut, total,
                 ReservationStatus.ACTIVE, Instant.now(clock)));
     }
@@ -92,7 +96,7 @@ public class ReservationService {
         rooms.findByNumberForUpdate(reservation.roomNumber())
                 .orElseThrow(() -> RoomService.notFound(reservation.roomNumber()));
         requireFree(reservation.roomNumber(), checkIn, checkOut, code);
-        return reservations.save(reservation.withDates(checkIn, checkOut));
+        return save(reservation, reservation.withDates(checkIn, checkOut));
     }
 
     /** Anulowanie przez właściciela lub administratora – tylko przed zameldowaniem. */
@@ -103,7 +107,7 @@ public class ReservationService {
             throw ApiException.conflict("RESERVATION_NOT_CANCELLABLE",
                     "Można anulować tylko rezerwację przed zameldowaniem (obecny stan: " + reservation.status() + ").");
         }
-        return reservations.save(reservation.withStatus(ReservationStatus.CANCELLED));
+        return save(reservation, reservation.withStatus(ReservationStatus.CANCELLED));
     }
 
     /** Zameldowanie przez gościa (lub administratora) – od dnia przyjazdu do dnia przed wyjazdem. */
@@ -119,7 +123,7 @@ public class ReservationService {
             throw ApiException.conflict("CHECK_IN_OUTSIDE_STAY",
                     "Zameldowanie jest możliwe od " + reservation.checkIn() + " do dnia przed wyjazdem.");
         }
-        return reservations.save(reservation.withStatus(ReservationStatus.CHECKED_IN));
+        return save(reservation, reservation.withStatus(ReservationStatus.CHECKED_IN));
     }
 
     /** Wymeldowanie przez gościa (lub administratora) – tylko po zameldowaniu; wcześniejszy wyjazd jest dozwolony. */
@@ -130,7 +134,14 @@ public class ReservationService {
             throw ApiException.conflict("RESERVATION_NOT_CHECKED_IN",
                     "Wymeldować można tylko zameldowanego gościa (obecny stan: " + reservation.status() + ").");
         }
-        return reservations.save(reservation.withStatus(ReservationStatus.CHECKED_OUT));
+        return save(reservation, reservation.withStatus(ReservationStatus.CHECKED_OUT));
+    }
+
+    /** Zapis i zgłoszenie zmiany; powiadomienia wychodzą dopiero po zatwierdzeniu transakcji. */
+    private Reservation save(Reservation before, Reservation after) {
+        Reservation saved = reservations.save(after);
+        events.publishEvent(new ReservationChanged(before, saved));
+        return saved;
     }
 
     private Reservation getForUpdate(String code, CurrentUser user) {

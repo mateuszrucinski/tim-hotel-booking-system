@@ -1,5 +1,6 @@
 package pl.tim.hotel.room;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pl.tim.hotel.error.ApiException;
@@ -20,10 +21,13 @@ public class RoomService {
 
     private final RoomRepository rooms;
     private final ReservationRepository reservations;
+    private final ApplicationEventPublisher events;
 
-    public RoomService(RoomRepository rooms, ReservationRepository reservations) {
+    public RoomService(RoomRepository rooms, ReservationRepository reservations,
+                       ApplicationEventPublisher events) {
         this.rooms = rooms;
         this.reservations = reservations;
+        this.events = events;
     }
 
     /**
@@ -85,14 +89,14 @@ public class RoomService {
         if (rooms.existsByNumber(room.number())) {
             throw ApiException.conflict("ROOM_NUMBER_TAKEN", "Pokój o numerze " + room.number() + " już istnieje.");
         }
-        return rooms.save(room);
+        return save(room, RoomChanged.Change.CREATED);
     }
 
     /** Zmienia typ, cenę i opis. Numer pokoju się nie zmienia. */
     @Transactional
     public synchronized Room update(int number, RoomType type, BigDecimal pricePerNight, String description) {
         get(number);
-        return rooms.save(new Room(number, type, pricePerNight, description));
+        return save(new Room(number, type, pricePerNight, description), RoomChanged.Change.UPDATED);
     }
 
     /** Usuwa pokój, o ile nie ma w nim aktywnych ani trwających pobytów. */
@@ -107,6 +111,13 @@ public class RoomService {
                     "Pokoju " + number + " nie można usunąć, bo ma aktywne rezerwacje.");
         }
         rooms.deleteByNumber(number);
+        events.publishEvent(new RoomChanged(number, RoomChanged.Change.DELETED));
+    }
+
+    private Room save(Room room, RoomChanged.Change change) {
+        Room saved = rooms.save(room);
+        events.publishEvent(new RoomChanged(saved.number(), change));
+        return saved;
     }
 
     private boolean isFree(int roomNumber, RoomSearch search) {

@@ -15,6 +15,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import pl.tim.hotel.error.SecurityProblemHandler;
+import pl.tim.hotel.realtime.WebSocketConfig;
 import pl.tim.hotel.security.KeycloakRoleConverter;
 
 import java.util.List;
@@ -45,6 +46,8 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         // Opis API i Swagger UI są publiczne; samo wywołanie endpointów wymaga tokena.
                         .requestMatchers("/v3/api-docs", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**").permitAll()
+                        // Przeglądarka nie doda nagłówka do WebSocketu: token sprawdza RealtimeHandler w pierwszej wiadomości.
+                        .requestMatchers(HttpMethod.GET, WebSocketConfig.PATH).permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         // /api/me działa dla każdego zalogowanego, żeby aplikacja mogła sprawdzić, kim jest użytkownik.
                         .requestMatchers("/api/me").authenticated()
