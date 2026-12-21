@@ -258,37 +258,71 @@ jobs:
           EOF
           chmod 600 .env
 
-      - name: Copy compose, env, and config files to host
-        uses: appleboy/scp-action@v0.1.7
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@v4
         with:
-          host: ${{ secrets.DEPLOY_HOST }}
-          username: ${{ secrets.DEPLOY_USER }}
-          key: ${{ secrets.DEPLOY_SSH_KEY }}
-          port: ${{ secrets.DEPLOY_PORT || 22 }}
-          source: 'docker-compose.prod.yml,.env,deploy,keycloak'
-          target: ${{ secrets.DEPLOY_PATH }}
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+
+      - name: Configure SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          mkdir -p "$HOME/.ssh"
+          chmod 700 "$HOME/.ssh"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$HOME/.ssh/id_deploy"
+          chmod 600 "$HOME/.ssh/id_deploy"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/known_hosts"
+
+      - name: Copy compose, env, and config files to host
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER || 'deploy' }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH || '/srv/hotel' }}
+        run: |
+          scp -r \
+            -i "$HOME/.ssh/id_deploy" \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+            -P "$DEPLOY_PORT" \
+            docker-compose.prod.yml .env deploy keycloak \
+            "${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_PATH}/"
 
       - name: Pull new images and recompose on host
-        uses: appleboy/ssh-action@v1.2.0
         env:
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER || 'deploy' }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH || '/srv/hotel' }}
           IMAGE_TAG: ${{ github.sha }}
           GHCR_PAT: ${{ secrets.GHCR_PAT }}
           GITHUB_ACTOR: ${{ github.actor }}
-        with:
-          host: ${{ secrets.DEPLOY_HOST }}
-          username: ${{ secrets.DEPLOY_USER }}
-          key: ${{ secrets.DEPLOY_SSH_KEY }}
-          port: ${{ secrets.DEPLOY_PORT || 22 }}
-          envs: DEPLOY_PATH,IMAGE_TAG,GHCR_PAT,GITHUB_ACTOR
-          script: |
-            set -euo pipefail
-            cd "$DEPLOY_PATH"
-            chmod 600 .env
-            chmod +x deploy/postgres/init-databases.sh
-            if [ -n "${GHCR_PAT:-}" ]; then
-              echo "$GHCR_PAT" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-            fi
-            docker compose -f docker-compose.prod.yml pull backend web
-            docker compose -f docker-compose.prod.yml up -d
-            docker image prune -f
+        run: |
+          SSH_OPTS=(
+            -i "$HOME/.ssh/id_deploy"
+            -o IdentitiesOnly=yes
+            -o StrictHostKeyChecking=yes
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts"
+            -p "$DEPLOY_PORT"
+          )
+
+          if [ -n "${GHCR_PAT:-}" ]; then
+            LOGIN_CMD=$(printf 'docker login ghcr.io -u %q --password-stdin' "$GITHUB_ACTOR")
+            printf '%s' "$GHCR_PAT" | ssh "${SSH_OPTS[@]}" "${DEPLOY_USER}@${DEPLOY_HOST}" "$LOGIN_CMD"
+          fi
+
+          DEPLOY_CMD=$(printf 'DEPLOY_PATH=%q IMAGE_TAG=%q bash -s' "$DEPLOY_PATH" "$IMAGE_TAG")
+          ssh "${SSH_OPTS[@]}" "${DEPLOY_USER}@${DEPLOY_HOST}" "$DEPLOY_CMD" <<'EOF'
+          set -euo pipefail
+          cd "$DEPLOY_PATH"
+          chmod 600 .env
+          chmod +x deploy/postgres/init-databases.sh
+          docker compose -f docker-compose.prod.yml pull backend web
+          docker compose -f docker-compose.prod.yml up -d
+          docker image prune -f
+          EOF
