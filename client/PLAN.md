@@ -74,7 +74,7 @@ Ustalenia można prowadzić równolegle z pierwszym demo. Podłączać kolejne f
 | Sesja | Logowanie, rejestracja i wylogowanie przez Keycloak. Ustalić realm, klienta, adresy powrotu dla web i mobile, źródło ról `GUEST` i `ADMIN` oraz obsługę wygaśnięcia sesji. |
 | Pokoje | Uzgodnić parametry dat, typu i cen, format odpowiedzi, walutę oraz sposób zwracania kosztu pobytu. |
 | Rezerwacje | Uzgodnić tworzenie, listę własnych pobytów, szczegóły, anulowanie, check-in i check-out. Potwierdzić nazwy statusów, format dat, strefę czasową hotelu i odpowiedź przy konflikcie terminu. |
-| WebSocket | Ustalić adres, protokół, uwierzytelnianie sesji na web i mobile, zakres subskrypcji oraz format zdarzeń emitowanych po zatwierdzeniu zmian przez serwer. |
+| WebSocket | Backend gotowy: adres, logowanie tokenem i format zdarzeń opisuje [README](../README.md#zmiany-na-żywo-websocket). Do zrobienia po stronie aplikacji. |
 | Administrator | Zarządzanie pokojami i rezerwacjami oraz odczyt listy użytkowników. Ustalić format list i błędów. |
 
 - [x] **Sesja przez Keycloak** – `--dart-define=AUTH_MODE=keycloak` (domyślnie `demo`). Logowanie i rejestracja (`prompt=create`) na stronie Keycloaka (pakiet `oidc`, Authorization Code + PKCE), rola z `realm_access.roles` w access tokenie, sesja przywracana po odświeżeniu, wylogowanie kończy sesję w Keycloaku. Realm `hotel`, klient `hotel-frontend`, adresy powrotu: web `<adres>/redirect.html`, mobile `pl.tim.hotel:/oauth2redirect`. Sprawdzone w przeglądarce z lokalnym Keycloakiem i backendem; na telefonie jeszcze nie.

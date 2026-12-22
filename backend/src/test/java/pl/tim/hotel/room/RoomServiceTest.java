@@ -7,6 +7,8 @@ import pl.tim.hotel.reservation.InMemoryReservationRepository;
 import pl.tim.hotel.reservation.ReservationService;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -22,16 +24,30 @@ class RoomServiceTest {
     private InMemoryRoomRepository roomRepository;
     private RoomService rooms;
     private ReservationService reservations;
+    private final List<Object> events = new ArrayList<>();
 
     @BeforeEach
     void setUp() {
         roomRepository = new InMemoryRoomRepository();
         InMemoryReservationRepository reservationRepository = new InMemoryReservationRepository();
-        rooms = new RoomService(roomRepository, reservationRepository);
-        reservations = new ReservationService(reservationRepository, roomRepository, CLOCK);
+        rooms = new RoomService(roomRepository, reservationRepository, events::add);
+        reservations = new ReservationService(reservationRepository, roomRepository, CLOCK, event -> { });
         roomRepository.save(SUITE_301);
         roomRepository.save(SINGLE_101);
         roomRepository.save(DOUBLE_201);
+    }
+
+    @Test
+    void roomChangesAreReportedOnlyWhenTheySucceed() {
+        rooms.create(new Room(401, RoomType.SINGLE, BigDecimal.TEN, "nowy"));
+        rooms.update(401, RoomType.DOUBLE, BigDecimal.TEN, "zmieniony");
+        rooms.delete(401);
+        assertThatThrownBy(() -> rooms.delete(401)).isInstanceOf(ApiException.class);
+
+        assertThat(events).containsExactly(
+                new RoomChanged(401, RoomChanged.Change.CREATED),
+                new RoomChanged(401, RoomChanged.Change.UPDATED),
+                new RoomChanged(401, RoomChanged.Change.DELETED));
     }
 
     @Test

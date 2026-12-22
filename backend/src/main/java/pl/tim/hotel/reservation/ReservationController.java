@@ -8,6 +8,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -19,7 +20,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/reservations")
-@Tag(name = "Moje rezerwacje", description = "Rezerwacje zalogowanego gościa: składanie, anulowanie, zameldowanie i wymeldowanie. "
+@Tag(name = "Moje rezerwacje", description = "Rezerwacje zalogowanego gościa: składanie, zmiana terminu, anulowanie, zameldowanie i wymeldowanie. "
         + "Administrator może wykonać te same operacje na każdej rezerwacji.")
 public class ReservationController {
 
@@ -54,6 +55,18 @@ public class ReservationController {
     @Operation(summary = "Jedna rezerwacja", description = "Gość widzi tylko swoje rezerwacje (cudze dają 404), administrator wszystkie.")
     public ReservationResponse get(@PathVariable String code, JwtAuthenticationToken authentication) {
         return ReservationResponse.from(reservations.get(code, CurrentUser.from(authentication)));
+    }
+
+    @PutMapping("/{code}/dates")
+    @Operation(summary = "Zmień termin rezerwacji",
+            description = "Tylko przed zameldowaniem i w tym samym pokoju. Kwota jest przeliczana po cenie za noc "
+                    + "z chwili rezerwacji. 400 STAY_INVALID / STAY_IN_PAST / STAY_TOO_LONG, "
+                    + "409 ROOM_UNAVAILABLE, gdy nowy termin jest zajęty, 409 RESERVATION_NOT_CHANGEABLE "
+                    + "po zameldowaniu, wymeldowaniu lub anulowaniu.")
+    public ReservationResponse changeDates(@PathVariable String code, @Valid @RequestBody ChangeDatesRequest request,
+                                           JwtAuthenticationToken authentication) {
+        return ReservationResponse.from(reservations.changeDates(code, CurrentUser.from(authentication),
+                request.checkIn(), request.checkOut()));
     }
 
     @PostMapping("/{code}/cancel")

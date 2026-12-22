@@ -44,6 +44,11 @@ public class JpaReservationRepository implements ReservationRepository {
     }
 
     @Override
+    public Optional<Reservation> findByCodeForUpdate(String code) {
+        return jpa.findByCodeForUpdate(code).map(ReservationEntity::toDomain);
+    }
+
+    @Override
     public Reservation save(Reservation reservation) {
         return jpa.save(ReservationEntity.from(reservation)).toDomain();
     }

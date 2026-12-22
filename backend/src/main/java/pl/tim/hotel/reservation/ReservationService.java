@@ -1,5 +1,6 @@
 package pl.tim.hotel.reservation;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pl.tim.hotel.error.ApiException;
@@ -28,11 +29,14 @@ public class ReservationService {
     private final ReservationRepository reservations;
     private final RoomRepository rooms;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
-    public ReservationService(ReservationRepository reservations, RoomRepository rooms, Clock clock) {
+    public ReservationService(ReservationRepository reservations, RoomRepository rooms, Clock clock,
+                              ApplicationEventPublisher events) {
         this.reservations = reservations;
         this.rooms = rooms;
         this.clock = clock;
+        this.events = events;
     }
 
     /** Rezerwacje zalogowanego gościa. */
@@ -64,38 +68,52 @@ public class ReservationService {
     @Transactional
     public synchronized Reservation create(CurrentUser user, int roomNumber, LocalDate checkIn, LocalDate checkOut) {
         StayRules.requireValidRange(checkIn, checkOut);
-        if (checkIn.isBefore(today())) {
-            throw ApiException.badRequest("STAY_IN_PAST", "Data przyjazdu nie może być w przeszłości.");
-        }
+        requireNotInPast(checkIn);
         Room room = rooms.findByNumberForUpdate(roomNumber)
                 .orElseThrow(() -> RoomService.notFound(roomNumber));
-        boolean taken = reservations.findByRoomNumber(roomNumber).stream()
-                .anyMatch(r -> r.status().blocksRoom() && r.overlaps(checkIn, checkOut));
-        if (taken) {
-            throw ApiException.conflict("ROOM_UNAVAILABLE",
-                    "Pokój " + roomNumber + " jest już zajęty w wybranym terminie.");
-        }
+        requireFree(roomNumber, checkIn, checkOut, null);
         BigDecimal total = room.pricePerNight().multiply(BigDecimal.valueOf(ChronoUnit.DAYS.between(checkIn, checkOut)));
-        return reservations.save(new Reservation(reservations.nextCode(), roomNumber, room.type(),
+        return save(null, new Reservation(reservations.nextCode(), roomNumber, room.type(),
                 user.id(), user.email(), user.name(), checkIn, checkOut, total,
                 ReservationStatus.ACTIVE, Instant.now(clock)));
+    }
+
+    /**
+     * Zmiana terminu przez właściciela lub administratora – tylko przed zameldowaniem, w tym samym
+     * pokoju. Obowiązują te same zasady dat co przy nowej rezerwacji, a własny dotychczasowy termin
+     * nie przeszkadza (pobyt można np. przesunąć o jeden dzień). Kwota zmienia się z liczbą nocy.
+     */
+    @Transactional
+    public synchronized Reservation changeDates(String code, CurrentUser user, LocalDate checkIn, LocalDate checkOut) {
+        Reservation reservation = getForUpdate(code, user);
+        if (reservation.status() != ReservationStatus.ACTIVE) {
+            throw ApiException.conflict("RESERVATION_NOT_CHANGEABLE",
+                    "Termin można zmienić tylko przed zameldowaniem (obecny stan: " + reservation.status() + ").");
+        }
+        StayRules.requireValidRange(checkIn, checkOut);
+        requireNotInPast(checkIn);
+        // Ta sama blokada pokoju co przy tworzeniu: nikt nie zajmie nowego terminu w międzyczasie.
+        rooms.findByNumberForUpdate(reservation.roomNumber())
+                .orElseThrow(() -> RoomService.notFound(reservation.roomNumber()));
+        requireFree(reservation.roomNumber(), checkIn, checkOut, code);
+        return save(reservation, reservation.withDates(checkIn, checkOut));
     }
 
     /** Anulowanie przez właściciela lub administratora – tylko przed zameldowaniem. */
     @Transactional
     public synchronized Reservation cancel(String code, CurrentUser user) {
-        Reservation reservation = get(code, user);
+        Reservation reservation = getForUpdate(code, user);
         if (reservation.status() != ReservationStatus.ACTIVE) {
             throw ApiException.conflict("RESERVATION_NOT_CANCELLABLE",
                     "Można anulować tylko rezerwację przed zameldowaniem (obecny stan: " + reservation.status() + ").");
         }
-        return reservations.save(reservation.withStatus(ReservationStatus.CANCELLED));
+        return save(reservation, reservation.withStatus(ReservationStatus.CANCELLED));
     }
 
     /** Zameldowanie przez gościa (lub administratora) – od dnia przyjazdu do dnia przed wyjazdem. */
     @Transactional
     public synchronized Reservation checkIn(String code, CurrentUser user) {
-        Reservation reservation = get(code, user);
+        Reservation reservation = getForUpdate(code, user);
         if (reservation.status() != ReservationStatus.ACTIVE) {
             throw ApiException.conflict("RESERVATION_NOT_ACTIVE",
                     "Zameldować można tylko aktywną rezerwację (obecny stan: " + reservation.status() + ").");
@@ -105,18 +123,48 @@ public class ReservationService {
             throw ApiException.conflict("CHECK_IN_OUTSIDE_STAY",
                     "Zameldowanie jest możliwe od " + reservation.checkIn() + " do dnia przed wyjazdem.");
         }
-        return reservations.save(reservation.withStatus(ReservationStatus.CHECKED_IN));
+        return save(reservation, reservation.withStatus(ReservationStatus.CHECKED_IN));
     }
 
     /** Wymeldowanie przez gościa (lub administratora) – tylko po zameldowaniu; wcześniejszy wyjazd jest dozwolony. */
     @Transactional
     public synchronized Reservation checkOut(String code, CurrentUser user) {
-        Reservation reservation = get(code, user);
+        Reservation reservation = getForUpdate(code, user);
         if (reservation.status() != ReservationStatus.CHECKED_IN) {
             throw ApiException.conflict("RESERVATION_NOT_CHECKED_IN",
                     "Wymeldować można tylko zameldowanego gościa (obecny stan: " + reservation.status() + ").");
         }
-        return reservations.save(reservation.withStatus(ReservationStatus.CHECKED_OUT));
+        return save(reservation, reservation.withStatus(ReservationStatus.CHECKED_OUT));
+    }
+
+    /** Zapis i zgłoszenie zmiany; powiadomienia wychodzą dopiero po zatwierdzeniu transakcji. */
+    private Reservation save(Reservation before, Reservation after) {
+        Reservation saved = reservations.save(after);
+        events.publishEvent(new ReservationChanged(before, saved));
+        return saved;
+    }
+
+    private Reservation getForUpdate(String code, CurrentUser user) {
+        return reservations.findByCodeForUpdate(code)
+                .filter(r -> user.canAccess(r.guestId()))
+                .orElseThrow(() -> notFound(code));
+    }
+
+    private void requireNotInPast(LocalDate checkIn) {
+        if (checkIn.isBefore(today())) {
+            throw ApiException.badRequest("STAY_IN_PAST", "Data przyjazdu nie może być w przeszłości.");
+        }
+    }
+
+    /** @param ignoredCode rezerwacja, której termin właśnie zmieniamy, albo {@code null} */
+    private void requireFree(int roomNumber, LocalDate checkIn, LocalDate checkOut, String ignoredCode) {
+        boolean taken = reservations.findByRoomNumber(roomNumber).stream()
+                .filter(r -> !r.code().equals(ignoredCode))
+                .anyMatch(r -> r.status().blocksRoom() && r.overlaps(checkIn, checkOut));
+        if (taken) {
+            throw ApiException.conflict("ROOM_UNAVAILABLE",
+                    "Pokój " + roomNumber + " jest już zajęty w wybranym terminie.");
+        }
     }
 
     private LocalDate today() {

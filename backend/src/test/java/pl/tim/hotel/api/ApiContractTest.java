@@ -217,6 +217,31 @@ class ApiContractTest {
     }
 
     @Test
+    void guestChangesReservationDates() throws Exception {
+        reserve(ANNA, 201, day(2), day(5)).andExpect(status().isCreated());
+        reserve(JAN, 201, day(8), day(10)).andExpect(status().isCreated());
+
+        changeDates(ANNA, "HP-1001", day(3), day(8))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("HP-1001"))
+                .andExpect(jsonPath("$.roomNumber").value(201))
+                .andExpect(jsonPath("$.checkIn").value(day(3).toString()))
+                .andExpect(jsonPath("$.checkOut").value(day(8).toString()))
+                .andExpect(jsonPath("$.nights").value(5))
+                .andExpect(jsonPath("$.totalPrice").value(1450))
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
+
+        changeDates(ANNA, "HP-1001", day(3), day(9))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ROOM_UNAVAILABLE"));
+        changeDates(JAN, "HP-1001", day(20), day(21)).andExpect(status().isNotFound());
+        mockMvc.perform(as(ANNA, put("/api/reservations/HP-1001/dates"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"checkIn\": \"" + day(3) + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.checkOut").value("Podaj datę wyjazdu."));
+    }
+
+    @Test
     void guestChecksInOnArrivalDayAndChecksOut() throws Exception {
         reserve(ANNA, 101, day(0), day(2)).andExpect(status().isCreated());
         reserve(ANNA, 201, day(3), day(5)).andExpect(status().isCreated());
@@ -292,6 +317,13 @@ class ApiContractTest {
                 .andExpect(jsonPath("$[*].code").value(contains("HP-1001")));
         mockMvc.perform(as(ADMIN, get("/api/admin/reservations").param("roomNumber", "101")))
                 .andExpect(jsonPath("$[*].guest.email").value(contains("jan@example.com")));
+    }
+
+    private ResultActions changeDates(String token, String code, java.time.LocalDate checkIn, java.time.LocalDate checkOut)
+            throws Exception {
+        return mockMvc.perform(as(token, put("/api/reservations/" + code + "/dates"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"checkIn\": \"%s\", \"checkOut\": \"%s\"}".formatted(checkIn, checkOut)));
     }
 
     private ResultActions reserve(String token, int room, java.time.LocalDate checkIn, java.time.LocalDate checkOut)

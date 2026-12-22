@@ -49,6 +49,16 @@ public final class TestTokens {
         return request.header("Authorization", "Bearer " + token);
     }
 
+    /** Token tego samego użytkownika pod inną nazwą i z inną datą ważności. */
+    public static Jwt copy(String token, String value, Instant expiresAt) {
+        Jwt original = TOKENS.get(token);
+        return Jwt.withTokenValue(value)
+                .headers(headers -> headers.putAll(original.getHeaders()))
+                .claims(claims -> claims.putAll(original.getClaims()))
+                .expiresAt(expiresAt)
+                .build();
+    }
+
     private static Jwt token(String value, String sub, String email, String name, List<String> realmRoles) {
         return Jwt.withTokenValue(value)
                 .header("alg", "RS256")

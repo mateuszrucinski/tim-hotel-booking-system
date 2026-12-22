@@ -170,14 +170,16 @@ Pełny opis (pola, przykłady, kody błędów) jest w Swagger UI i pod `/v3/api-
 | `GET /api/reservations` | GUEST, ADMIN | moje rezerwacje |
 | `POST /api/reservations` | GUEST, ADMIN | rezerwacja `{roomNumber, checkIn, checkOut}` → `201` + `Location` |
 | `GET /api/reservations/{code}` | właściciel, ADMIN | jedna rezerwacja (cudza daje `404`) |
+| `PUT /api/reservations/{code}/dates` | właściciel, ADMIN | zmiana terminu `{checkIn, checkOut}` przed zameldowaniem, w tym samym pokoju; kwota liczona po cenie za noc z chwili rezerwacji |
 | `POST /api/reservations/{code}/cancel` | właściciel, ADMIN | anulowanie przed zameldowaniem |
 | `POST /api/reservations/{code}/check-in` | właściciel, ADMIN | zameldowanie, od dnia przyjazdu do dnia przed wyjazdem |
 | `POST /api/reservations/{code}/check-out` | właściciel, ADMIN | wymeldowanie zameldowanego gościa |
 | `GET /api/admin/users` | ADMIN | konta hotelowe z Keycloaka, również bez rezerwacji (ID, nazwa, e-mail, rola, aktywność konta) |
 | `GET /api/admin/reservations?status=&roomNumber=` | ADMIN | wszystkie rezerwacje |
+| `GET /api/ws` (WebSocket) | GUEST, ADMIN | powiadomienia o zmianach, patrz [niżej](#zmiany-na-żywo-websocket) |
 | `POST /api/admin/rooms`, `PUT`/`DELETE /api/admin/rooms/{number}` | ADMIN | dodawanie, edycja, usuwanie pokoi |
 
-Stany rezerwacji: `ACTIVE → CHECKED_IN → CHECKED_OUT` albo `ACTIVE → CANCELLED`. Daty w formacie `RRRR-MM-DD`; `checkOut` to dzień wyjazdu, więc tego dnia pokój może zarezerwować kolejny gość. Cena (`pricePerNight`, `totalPrice`) w PLN; kwota rezerwacji nie zmienia się po zmianie cennika.
+Stany rezerwacji: `ACTIVE → CHECKED_IN → CHECKED_OUT` albo `ACTIVE → CANCELLED`. Daty w formacie `RRRR-MM-DD`; `checkOut` to dzień wyjazdu, więc tego dnia pokój może zarezerwować kolejny gość. Cena (`pricePerNight`, `totalPrice`) w PLN; kwota rezerwacji nie zmienia się po zmianie cennika, tylko po zmianie liczby nocy.
 
 **Błędy** mają zawsze ten sam format (`application/problem+json`), także `401` i `403`:
 
@@ -192,6 +194,36 @@ Stany rezerwacji: `ACTIVE → CHECKED_IN → CHECKED_OUT` albo `ACTIVE → CANCE
 ```
 
 `detail` można pokazać użytkownikowi, `code` służy do obsługi w kodzie aplikacji. Przy błędach walidacji (`code: VALIDATION_FAILED`) jest też `errors` z komunikatem dla każdego pola, np. `{"checkIn": "Podaj datę przyjazdu."}`.
+
+### Zmiany na żywo (WebSocket)
+
+Adres: `ws://localhost:8080/api/ws` (przez nginx `ws://localhost:3000/api/ws`, na serwerze `wss://<domena>/api/ws`). WebSocket mówi tylko, **co** się zmieniło; aktualne dane aplikacja pobiera przez REST API.
+
+1. Po połączeniu aplikacja wysyła token (ma na to 10 s). Idzie w wiadomości, bo przeglądarka nie doda nagłówka `Authorization` do WebSocketu, a adres z tokenem trafiałby do logów:
+
+   ```json
+   {"type": "authenticate", "token": "<access token>"}
+   ```
+
+2. Serwer odpowiada `{"type": "authenticated", "expiresAt": "2027-01-10T08:05:00Z"}`. Wtedy aplikacja powinna pobrać aktualne dane, bo mogły się zmienić, gdy nie była połączona.
+3. Przed `expiresAt` (token żyje 5 minut) aplikacja wysyła `authenticate` z odświeżonym tokenem. Połączenie zostaje otwarte.
+
+| Zdarzenie | Kto dostaje | Kiedy |
+|---|---|---|
+| `{"type": "roomChanged", "roomNumber": 201, "change": "UPDATED"}` | każdy zalogowany | administrator dodał (`CREATED`), zmienił (`UPDATED`) lub usunął (`DELETED`) pokój |
+| `{"type": "availabilityChanged", "roomNumber": 201, "from": "2027-03-01", "to": "2027-03-04"}` | każdy zalogowany | termin `[from, to)` został zajęty lub zwolniony; zmiana terminu daje dwa zdarzenia (stary i nowy) |
+| `{"type": "reservationChanged", "code": "HP-1001"}` | właściciel i administratorzy | nowa rezerwacja, zmiana terminu, anulowanie, zameldowanie, wymeldowanie |
+
+Zdarzenia wychodzą dopiero po zapisaniu zmiany w bazie. Kolejność zdarzeń nie jest gwarantowana.
+
+| Kod zamknięcia | Znaczenie | Co robi aplikacja |
+|---|---|---|
+| `4401` | brak tokena, token niepoprawny albo wygasł | odświeża token i łączy się ponownie |
+| `4403` | konto bez roli hotelowej albo token innego użytkownika | nie ponawia z tym tokenem |
+| `1007` | nieznana wiadomość | błąd w aplikacji |
+| inne | przerwa w połączeniu lub restart serwera | ponawia z rosnącym odstępem |
+
+Połączyć się mogą tylko strony z `CORS_ALLOWED_ORIGINS` (inne dostają `403`) oraz aplikacje mobilne, które nie wysyłają nagłówka `Origin`. Lista połączeń jest w pamięci jednego backendu, więc przy kilku instancjach trzeba by dodać wspólny kanał, np. `LISTEN/NOTIFY` w PostgreSQL.
 
 ### Sprawdzenie z curl
 

@@ -29,6 +29,7 @@ class OpenApiDocsTest {
                 .andExpect(jsonPath("$.paths['/api/reservations'].post").exists())
                 .andExpect(jsonPath("$.paths['/api/rooms/{number}/availability'].get").exists())
                 .andExpect(jsonPath("$.paths['/api/reservations/{code}/check-in'].post").exists())
+                .andExpect(jsonPath("$.paths['/api/reservations/{code}/dates'].put").exists())
                 .andExpect(jsonPath("$.paths['/api/admin/rooms/{number}'].delete").exists())
                 .andExpect(jsonPath("$.components.securitySchemes.keycloak.type").value("oauth2"))
                 .andExpect(jsonPath("$.components.securitySchemes.keycloak.flows.authorizationCode.authorizationUrl")
