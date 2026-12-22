@@ -112,6 +112,24 @@ Aplikacja wystartuje na `http://localhost:8080`. Konta testowe: `admin` / `123`,
 
 Docelowy backend to Spring Boot 4.2 (Java 21) w `backend/`, bez UI. Działa jako **OAuth2 Resource Server**: nie ma ekranu logowania ani haseł, przyjmuje tylko żądania z nagłówkiem `Authorization: Bearer <access token>`, który wystawia Keycloak.
 
+### Struktura kodu
+
+Klasy w `backend/src/main/java/pl/tim/hotel/` są podzielone według warstw:
+
+| Folder | Co zawiera |
+|---|---|
+| `controller` | endpointy REST |
+| `service` | reguły biznesowe i odczyt kont z Keycloaka |
+| `repository` | dostęp do danych: PostgreSQL (`Jpa…`, `SpringData…`) i pamięć (`InMemory…`) |
+| `entity` | tabele bazy (encje JPA) |
+| `model` | obiekty, na których pracują serwisy, np. `Room`, `Reservation` |
+| `dto` | dane przyjmowane i zwracane przez API |
+| `event` | zdarzenia wewnętrzne zgłaszane po zmianie danych |
+| `websocket` | połączenia i powiadomienia `/api/ws` |
+| `security` | role z tokena i zalogowany użytkownik |
+| `exception` | błędy API i ich format |
+| `config` | konfiguracja Springa i dane przykładowe |
+
 ### Jak działa logowanie
 
 1. Aplikacja Flutter otwiera stronę logowania Keycloaka (Authorization Code + PKCE, klient `hotel-frontend`). Rejestracja nowego konta też odbywa się na tej stronie.
@@ -247,8 +265,8 @@ Bez tokena API zwraca `401`, z tokenem bez wymaganej roli `403`.
 
 Pokoje i rezerwacje są na razie **w pamięci** – znikają po restarcie, a przy starcie backend wczytuje te same przykładowe dane co tryb demonstracyjny aplikacji Flutter. Logika (wolne terminy, kto co może, zmiany stanu) jest w serwisach `RoomService` i `ReservationService` i nie zależy od sposobu przechowywania. Serwisy korzystają tylko z interfejsów:
 
-- [`RoomRepository`](backend/src/main/java/pl/tim/hotel/room/RoomRepository.java) – pokoje,
-- [`ReservationRepository`](backend/src/main/java/pl/tim/hotel/reservation/ReservationRepository.java) – rezerwacje.
+- [`RoomRepository`](backend/src/main/java/pl/tim/hotel/repository/RoomRepository.java) – pokoje,
+- [`ReservationRepository`](backend/src/main/java/pl/tim/hotel/repository/ReservationRepository.java) – rezerwacje.
 
 Żeby przejść na PostgreSQL, wystarczy dopisać ich implementacje (encje JPA, repozytoria Spring Data, migracje Flyway) i ustawić `APP_STORAGE` na inną wartość niż `memory` – wtedy wersje w pamięci (`InMemory…Repository`) się wyłączą, a serwisy, kontrolery i testy API zostaną bez zmian. Przy bazie warto, żeby zapis rezerwacji był w transakcji z blokadą albo ograniczeniem w bazie, które nie dopuści dwóch nakładających się rezerwacji tego samego pokoju.
 

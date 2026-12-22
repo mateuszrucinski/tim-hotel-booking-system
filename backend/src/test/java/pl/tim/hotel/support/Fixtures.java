@@ -1,7 +1,7 @@
 package pl.tim.hotel.support;
 
-import pl.tim.hotel.room.Room;
-import pl.tim.hotel.room.RoomType;
+import pl.tim.hotel.model.Room;
+import pl.tim.hotel.model.RoomType;
 import pl.tim.hotel.security.CurrentUser;
 
 import java.math.BigDecimal;

@@ -14,8 +14,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
-import pl.tim.hotel.error.SecurityProblemHandler;
-import pl.tim.hotel.realtime.WebSocketConfig;
+import pl.tim.hotel.exception.SecurityProblemHandler;
 import pl.tim.hotel.security.KeycloakRoleConverter;
 
 import java.util.List;

@@ -5,12 +5,12 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import pl.tim.hotel.config.SecurityConfig;
-import pl.tim.hotel.error.SecurityProblemHandler;
-import pl.tim.hotel.reservation.InMemoryReservationRepository;
-import pl.tim.hotel.reservation.ReservationService;
-import pl.tim.hotel.room.InMemoryRoomRepository;
-import pl.tim.hotel.room.RoomService;
-import pl.tim.hotel.user.KeycloakDirectory;
+import pl.tim.hotel.exception.SecurityProblemHandler;
+import pl.tim.hotel.repository.InMemoryReservationRepository;
+import pl.tim.hotel.repository.InMemoryRoomRepository;
+import pl.tim.hotel.service.KeycloakDirectory;
+import pl.tim.hotel.service.ReservationService;
+import pl.tim.hotel.service.RoomService;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
