@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/admin_rooms_repository.dart';
 import '../../data/hotel_api.dart';
+import '../../data/realtime/hotel_event.dart';
 import '../currency/price_format.dart';
 import '../rooms/catalog.dart';
 import 'room_calendar.dart';
@@ -11,11 +12,13 @@ class RoomFormScreen extends StatelessWidget {
     super.key,
     required this.repository,
     required this.numbers,
+    this.updates,
     this.prices = const PriceFormat.pln(),
     this.original,
   });
 
   final AdminRoomsRepository repository;
+  final Stream<HotelEvent>? updates;
   final PriceFormat prices;
   final Set<int> numbers;
   final Room? original;
@@ -68,7 +71,11 @@ class RoomFormScreen extends StatelessWidget {
                   ),
                   if (room != null) ...[
                     const SizedBox(height: 16),
-                    RoomCalendar(room: room, repository: repository),
+                    RoomCalendar(
+                      room: room,
+                      repository: repository,
+                      updates: updates,
+                    ),
                   ],
                 ],
               ),

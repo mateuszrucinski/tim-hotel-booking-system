@@ -78,9 +78,9 @@ class KeycloakSession implements AuthSession {
   }
 
   @override
-  Future<String?> accessToken() async {
+  Future<String?> accessToken({bool forceRefresh = false}) async {
     await _ready();
-    return _manager.getAccessToken();
+    return _manager.getAccessToken(forceRefresh: forceRefresh);
   }
 
   Future<Account?> _account(OidcUser? user) async {

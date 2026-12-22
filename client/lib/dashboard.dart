@@ -6,6 +6,7 @@ import 'data/guest_repository.dart';
 import 'data/hotel_api.dart';
 import 'data/local/saved_searches.dart';
 import 'data/nbp_exchange_rates.dart';
+import 'data/realtime/hotel_event.dart';
 import 'data/reservations_repository.dart';
 import 'features/admin/reservations.dart';
 import 'features/admin/rooms.dart';
@@ -13,6 +14,7 @@ import 'features/admin/users.dart';
 import 'features/auth/account.dart';
 import 'features/currency/currency_menu.dart';
 import 'features/currency/price_format.dart';
+import 'features/live_state.dart';
 import 'features/load_error.dart';
 import 'features/reservations/my_reservations.dart';
 import 'features/rooms/catalog.dart';
@@ -26,6 +28,7 @@ class Dashboard extends StatefulWidget {
     super.key,
     DemoAuth? auth,
     this.guest,
+    this.updates,
     this.adminRooms,
     this.adminReservations,
     this.adminUsers,
@@ -33,6 +36,7 @@ class Dashboard extends StatefulWidget {
   }) : auth = auth ?? DemoAuth();
   final DemoAuth auth;
   final GuestRepository? guest;
+  final Stream<HotelEvent>? updates;
   final AdminRoomsRepository? adminRooms;
   final ReservationsRepository? adminReservations;
   final AdminUsersRepository? adminUsers;
@@ -42,7 +46,7 @@ class Dashboard extends StatefulWidget {
   State<Dashboard> createState() => _DashboardState();
 }
 
-class _DashboardState extends State<Dashboard> {
+class _DashboardState extends LiveState<Dashboard> {
   int index = 0;
   Account? selectedGuest;
   late final rates = widget.exchangeRates ?? NbpExchangeRates();
@@ -62,6 +66,24 @@ class _DashboardState extends State<Dashboard> {
   Future<List<Reservation>>? bookings;
   int searchVersion = 0;
   bool saving = false;
+  LiveDisconnected? interruption;
+
+  @override
+  Stream<HotelEvent>? get updates => widget.updates;
+
+  @override
+  void onHotelEvent(HotelEvent event) {
+    if (event is LiveDisconnected) {
+      setState(() => interruption = event);
+    } else if (event is LiveConnected) {
+      setState(() => interruption = null);
+    }
+    if (widget.account.role == Role.guest &&
+        index == 1 &&
+        event.affectsReservations) {
+      setState(() => bookings = null);
+    }
+  }
 
   void select(int value, {Account? guest}) => setState(() {
     index = value;
@@ -118,6 +140,7 @@ class _DashboardState extends State<Dashboard> {
     children: [
       RoomSearch(
         repository: guest,
+        updates: index == 0 ? updates : null,
         priceFormat: prices,
         savedSearches: savedSearches,
         version: searchVersion,
@@ -127,7 +150,8 @@ class _DashboardState extends State<Dashboard> {
         FutureBuilder<List<Reservation>>(
           future: bookings ??= guest.bookings(),
           builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
+            if (!snapshot.hasData &&
+                snapshot.connectionState != ConnectionState.done) {
               return const Center(child: CircularProgressIndicator());
             }
             if (snapshot.hasError) {
@@ -150,9 +174,10 @@ class _DashboardState extends State<Dashboard> {
   );
 
   Widget adminSection() => switch (index) {
-    0 => AdminRooms(repository: adminRooms, prices: prices),
+    0 => AdminRooms(repository: adminRooms, prices: prices, updates: updates),
     1 => AdminReservations(
       repository: adminReservations,
+      updates: updates,
       prices: prices,
       initialGuest: selectedGuest,
     ),
@@ -173,6 +198,25 @@ class _DashboardState extends State<Dashboard> {
     final wide = MediaQuery.sizeOf(context).width >= 800;
     return Scaffold(
       appBar: AppBar(
+        bottom: interruption == null
+            ? null
+            : PreferredSize(
+                preferredSize: const Size.fromHeight(28),
+                child: Container(
+                  height: 28,
+                  alignment: Alignment.center,
+                  color: Theme.of(context).colorScheme.errorContainer,
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      interruption!.retrying
+                          ? 'Aktualizacje na żywo przerwane. Łączę ponownie…'
+                          : 'Aktualizacje na żywo niedostępne.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                ),
+              ),
         titleSpacing: wide ? null : 8,
         title: Text(
           widget.account.name,

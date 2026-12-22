@@ -6,6 +6,7 @@ import '../../data/admin_rooms_repository.dart';
 import '../../data/admin_users_repository.dart';
 import '../../data/api_guest_repository.dart';
 import '../../data/hotel_api.dart';
+import '../../data/realtime/hotel_realtime.dart';
 import '../../data/reservations_repository.dart';
 import '../rooms/catalog.dart';
 import 'account.dart';
@@ -48,10 +49,10 @@ class _WelcomeState extends State<Welcome> {
 
   Future<void> openDashboard(Account account) async {
     final session = widget.session!;
+    final base = widget.apiBase ?? AppConfig.fromEnvironment(Uri.base).apiBase;
+    final realtime = HotelRealtime(base, session.accessToken);
     final client = http.Client();
     try {
-      final base =
-          widget.apiBase ?? AppConfig.fromEnvironment(Uri.base).apiBase;
       final guest = account.role == Role.guest
           ? ApiGuestRepository(base, client, session.accessToken)
           : null;
@@ -65,6 +66,7 @@ class _WelcomeState extends State<Welcome> {
             account,
             catalog,
             guest: guest,
+            updates: realtime.events,
             adminRooms: adminApi == null
                 ? null
                 : ApiAdminRoomsRepository(adminApi),
@@ -78,6 +80,7 @@ class _WelcomeState extends State<Welcome> {
         ),
       );
     } finally {
+      realtime.close();
       client.close();
     }
     await session.logout();

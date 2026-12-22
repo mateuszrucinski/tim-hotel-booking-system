@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hotel_booking_frontend/data/admin_rooms_repository.dart';
 import 'package:hotel_booking_frontend/data/hotel_api.dart';
+import 'package:hotel_booking_frontend/data/realtime/hotel_event.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:hotel_booking_frontend/dashboard.dart';
@@ -12,6 +14,33 @@ import 'package:hotel_booking_frontend/features/rooms/catalog.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  testWidgets('Panel administratora reaguje na cenę i dostępność na dziś', (
+    tester,
+  ) async {
+    final events = StreamController<HotelEvent>.broadcast();
+    addTearDown(events.close);
+    final today = DateUtils.dateOnly(DateTime.now());
+    final stay = Stay(today, DateUtils.addDaysToDate(today, 1));
+    const room = Room(101, RoomType.single, 220, 'Las');
+    final catalog = RoomCatalog([room]);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Dashboard(DemoAccount.admin, catalog, updates: events.stream),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Dziś wolny'), findsOneWidget);
+    const changed = Room(101, RoomType.single, 350, 'Las');
+    expect(catalog.saveRoom(changed, original: room), isTrue);
+    events.add(const RoomChanged(101));
+    await tester.pumpAndSettle();
+    expect(find.text('350 zł / noc'), findsOneWidget);
+    catalog.reserve('jan@example.com', changed, stay);
+    events.add(AvailabilityChanged(101, stay));
+    await tester.pumpAndSettle();
+    expect(find.text('Dziś zarezerwowany'), findsOneWidget);
+  });
+
   testWidgets('Administrator dodaje, edytuje i usuwa pokój na telefonie', (
     tester,
   ) async {

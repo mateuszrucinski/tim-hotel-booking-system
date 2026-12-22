@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/hotel_api.dart';
+import '../../data/realtime/hotel_event.dart';
 import '../../data/reservations_repository.dart';
 import '../auth/account.dart';
 import '../currency/price_format.dart';
+import '../live_state.dart';
 import '../load_error.dart';
 import '../rooms/catalog.dart';
 import 'reservation_filters.dart';
@@ -12,11 +14,13 @@ class AdminReservations extends StatefulWidget {
   const AdminReservations({
     super.key,
     required this.repository,
+    this.updates,
     this.initialGuest,
     this.prices = const PriceFormat.pln(),
   });
 
   final ReservationsRepository repository;
+  final Stream<HotelEvent>? updates;
   final Account? initialGuest;
   final PriceFormat prices;
 
@@ -24,7 +28,7 @@ class AdminReservations extends StatefulWidget {
   State<AdminReservations> createState() => _AdminReservationsState();
 }
 
-class _AdminReservationsState extends State<AdminReservations> {
+class _AdminReservationsState extends LiveState<AdminReservations> {
   late final search = TextEditingController(text: guestLabel);
   String? get guestLabel {
     final guest = widget.initialGuest;
@@ -37,6 +41,20 @@ class _AdminReservationsState extends State<AdminReservations> {
   List<Reservation> bookings = const [];
   HotelException? error;
   bool busy = false;
+  bool reloadPending = false;
+
+  @override
+  Stream<HotelEvent>? get updates => widget.updates;
+
+  @override
+  void onHotelEvent(HotelEvent event) {
+    if (!event.affectsReservations) return;
+    if (busy) {
+      reloadPending = true;
+    } else {
+      load();
+    }
+  }
 
   @override
   void initState() {
@@ -45,6 +63,7 @@ class _AdminReservationsState extends State<AdminReservations> {
   }
 
   Future<void> load() async {
+    reloadPending = false;
     setState(() {
       error = null;
       busy = true;
@@ -60,6 +79,7 @@ class _AdminReservationsState extends State<AdminReservations> {
       });
     } finally {
       if (mounted) setState(() => busy = false);
+      if (mounted && reloadPending) load();
     }
   }
 

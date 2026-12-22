@@ -35,7 +35,7 @@ class FakeSession implements AuthSession {
   Future<void> logout() async => calls.add('logout');
 
   @override
-  Future<String?> accessToken() async => null;
+  Future<String?> accessToken({bool forceRefresh = false}) async => null;
 }
 
 const anna = Account('Anna Kowalska', 'anna@example.com', Role.guest, id: '1');

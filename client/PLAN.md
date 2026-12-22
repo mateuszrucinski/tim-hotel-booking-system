@@ -74,7 +74,7 @@ Ustalenia można prowadzić równolegle z pierwszym demo. Podłączać kolejne f
 | Sesja | Logowanie, rejestracja i wylogowanie przez Keycloak. Ustalić realm, klienta, adresy powrotu dla web i mobile, źródło ról `GUEST` i `ADMIN` oraz obsługę wygaśnięcia sesji. |
 | Pokoje | Uzgodnić parametry dat, typu i cen, format odpowiedzi, walutę oraz sposób zwracania kosztu pobytu. |
 | Rezerwacje | Uzgodnić tworzenie, listę własnych pobytów, szczegóły, anulowanie, check-in i check-out. Potwierdzić nazwy statusów, format dat, strefę czasową hotelu i odpowiedź przy konflikcie terminu. |
-| WebSocket | Backend gotowy: adres, logowanie tokenem i format zdarzeń opisuje [README](../README.md#zmiany-na-żywo-websocket). Do zrobienia po stronie aplikacji. |
+| WebSocket | Flutter i backend korzystają z [protokołu opisanego w README](../README.md#zmiany-na-żywo-websocket). |
 | Administrator | Zarządzanie pokojami i rezerwacjami oraz odczyt listy użytkowników. Ustalić format list i błędów. |
 
 - [x] **Sesja przez Keycloak** – `--dart-define=AUTH_MODE=keycloak` (domyślnie `demo`). Logowanie i rejestracja (`prompt=create`) na stronie Keycloaka (pakiet `oidc`, Authorization Code + PKCE), rola z `realm_access.roles` w access tokenie, sesja przywracana po odświeżeniu, wylogowanie kończy sesję w Keycloaku. Realm `hotel`, klient `hotel-frontend`, adresy powrotu: web `<adres>/redirect.html`, mobile `pl.tim.hotel:/oauth2redirect`. Sprawdzone w przeglądarce z lokalnym Keycloakiem i backendem; na telefonie jeszcze nie.
@@ -84,24 +84,25 @@ Ustalenia można prowadzić równolegle z pierwszym demo. Podłączać kolejne f
 - [x] **REST API rezerwacji administratora** – lista wszystkich pobytów, wyszukiwanie i filtrowanie, anulowanie, zameldowanie i wymeldowanie po potwierdzeniu. W dwóch sesjach przeglądarki sprawdzono, że po ponownym pobraniu danych gość widzi statusy zmienione przez administratora.
 - [x] **REST API użytkowników** – lista kont z Keycloaka, wyszukiwanie i filtr roli, odświeżanie i przejście do rezerwacji po ID gościa. Sprawdzono dostęp administratora i odmowę dostępu dla gościa oraz bez tokena.
 - [x] **Waluta cen** – przełącznik PLN, EUR, USD, GBP i CHF w obu panelach. W Firefoksie na porcie 3000 sprawdzono pobranie tabeli A z NBP, zmianę waluty bez kolejnego zapytania, limity zapisanych wyszukiwań i kwotę w PLN przy potwierdzaniu rezerwacji.
-- [ ] Skonfigurować adres WebSocket i źródło zdarzeń.
+- [x] Adres WebSocket wynika z `API_BASE_URL`. Źródło zdarzeń w `lib/data/realtime/` obsługuje uwierzytelnienie i odnowienie tokena na tym samym połączeniu.
 - [ ] Obsłużyć błędy walidacji, brak sesji, brak uprawnień, brak zasobu, konflikt i utratę połączenia. Sprawdzić dostęp z przeglądarki na porcie 3000 oraz z urządzenia mobilnego.
 - [x] Zaktualizować [README klienta](README.md) o uruchamianie obu trybów, konfigurację i scenariusze demonstracyjne.
 
 ### HTTP i WebSocket – aktualizacja otwartych ekranów
 
-- [ ] Przez HTTP pobierać dane i wykonywać operacje, w tym rezerwację, anulowanie, zameldowanie i wymeldowanie. O wyniku operacji decyduje odpowiedź serwera. WebSocket sygnalizuje, które dane pobrać ponownie.
-- [ ] Po zdarzeniu `availabilityChanged` z ID pokoju i zakresem dat odświeżyć przez HTTP wyniki dla kolidującego terminu, zachowując filtry. Nie rozsyłać danych gościa ani kodu rezerwacji.
-- [ ] Po zdarzeniu `reservationChanged` odświeżyć „Moje rezerwacje”, otwarte szczegóły i listę administratora odpowiednio do uprawnień. Serwer kieruje zdarzenie tylko do właściciela i uprawnionych administratorów.
-- [ ] Po utracie połączenia zachować działanie HTTP, pokazać przerwę w aktualizacjach i ponawiać połączenie z rosnącym odstępem. Po powrocie wznowić subskrypcje i pobrać aktualne dane. Przy wylogowaniu zamknąć połączenie i anulować ponowienia.
-- [ ] Jeśli Spring Boot nie będzie gotowy, do próby z dwiema sesjami przygotować lokalny serwer testowy ze wspólnym stanem, HTTP i prawdziwym WebSocket. Strumień zdarzeń w pamięci wystarczy do testów jednostkowych i pierwszego demo.
+- [x] Przez HTTP pobierać dane i wykonywać operacje, w tym rezerwację, anulowanie, zameldowanie i wymeldowanie. O wyniku operacji decyduje odpowiedź serwera. WebSocket sygnalizuje, które dane pobrać ponownie.
+- [x] Po zdarzeniu `availabilityChanged` z ID pokoju i zakresem dat odświeżyć przez HTTP wyniki dla kolidującego terminu, zachowując filtry. Nie rozsyłać danych gościa ani kodu rezerwacji.
+- [x] Po zdarzeniu `reservationChanged` odświeżyć „Moje rezerwacje”, otwarte szczegóły i listę administratora odpowiednio do uprawnień. Serwer kieruje zdarzenie tylko do właściciela i uprawnionych administratorów.
+- [x] Po utracie połączenia zachować działanie HTTP, pokazać przerwę w aktualizacjach i ponawiać połączenie z rosnącym odstępem. Po powrocie wznowić subskrypcje i pobrać aktualne dane. Przy wylogowaniu zamknąć połączenie i anulować ponowienia.
+- [x] Po zdarzeniu `roomChanged` odświeżyć ofertę gościa i listę administratora. Aktualizować kalendarz dla wybranego pokoju bez utraty zmian w formularzu.
+- [x] Przygotować [test dwóch sesji](test/integration/websocket_test.dart) ze wspólnym stanem, lokalnym HTTP i prawdziwym WebSocketem. Scenariusz sprawdzono również z backendem Spring Boot, H2 i testowym dekoderem tokenów.
 
 ## 6. Weryfikacja każdego etapu
 
 - [ ] **Testy jednostkowe domeny** – sprawdzić filtry, liczenie nocy i kwot, kolizje i sąsiadujące terminy, izolację kont oraz dozwolone i zabronione przejścia statusów.
 - [x] **Testy jednostkowe zapisanych wyszukiwań** – z atrapą repozytorium sprawdzić walidację, wybór konta i odtworzenie filtrów po upływie terminu. Osobno przetestować zapis, odczyt po ponownym otwarciu, edycję i usuwanie w rzeczywistej testowej bazie SQLite.
-- [ ] **Testy jednostkowe zdarzeń** – na kontrolowanym strumieniu sprawdzić parsowanie, odświeżenie dla właściwego terminu, zignorowanie obcego zakresu dat, ponowne połączenie i zatrzymanie aktualizacji po wylogowaniu.
-- [ ] **Test integracyjny HTTP i WebSocket** – otworzyć te same wyniki w dwóch sesjach. Po rezerwacji przez A pokój znika u B bez ręcznego odświeżania. Odłączyć WebSocket u B, anulować pobyt u A i sprawdzić powrót pokoju po ponownym połączeniu B.
+- [x] **Testy jednostkowe zdarzeń** – na kontrolowanym strumieniu sprawdzić parsowanie, odświeżenie dla właściwego terminu, zignorowanie obcego zakresu dat, ponowne połączenie i zatrzymanie aktualizacji po wylogowaniu.
+- [x] **Test integracyjny HTTP i WebSocket** – otworzyć te same wyniki w dwóch sesjach. Po rezerwacji przez A pokój znika u B bez ręcznego odświeżania. Odłączyć WebSocket u B, anulować pobyt u A i sprawdzić powrót pokoju po ponownym połączeniu B.
 - [ ] Testami widgetów objąć nawigację według roli, formularze, komunikaty błędów i blokadę podwójnego zapisu. Sprawdzić ręcznie układ na telefonie i w przeglądarce.
 - [ ] Powtórzyć test odbioru, zameldowanie, wymeldowanie i zmianę ceny przez administratora najpierw na mockach, potem z API.
 

@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/admin_rooms_repository.dart';
 import '../../data/hotel_api.dart';
+import '../../data/realtime/hotel_event.dart';
 import '../currency/price_format.dart';
+import '../live_state.dart';
 import '../load_error.dart';
 import '../rooms/catalog.dart';
 import 'room_form.dart';
@@ -11,21 +13,42 @@ class AdminRooms extends StatefulWidget {
   const AdminRooms({
     super.key,
     required this.repository,
+    this.updates,
     this.prices = const PriceFormat.pln(),
   });
   final AdminRoomsRepository repository;
+  final Stream<HotelEvent>? updates;
   final PriceFormat prices;
   @override
   State<AdminRooms> createState() => _AdminRoomsState();
 }
 
-class _AdminRoomsState extends State<AdminRooms> {
+class _AdminRoomsState extends LiveState<AdminRooms> {
   RoomType? type;
   String query = '';
 
   RoomInventory? inventory;
   HotelException? error;
   bool busy = false;
+  bool reloadPending = false;
+
+  Stay get tonight {
+    final today = DateUtils.dateOnly(DateTime.now());
+    return Stay(today, DateUtils.addDaysToDate(today, 1));
+  }
+
+  @override
+  Stream<HotelEvent>? get updates => widget.updates;
+
+  @override
+  void onHotelEvent(HotelEvent event) {
+    if (!event.affectsRooms(tonight)) return;
+    if (busy) {
+      reloadPending = true;
+    } else {
+      load();
+    }
+  }
 
   @override
   void initState() {
@@ -34,14 +57,13 @@ class _AdminRoomsState extends State<AdminRooms> {
   }
 
   Future<void> load() async {
+    reloadPending = false;
     setState(() {
       busy = true;
       error = null;
     });
-    final today = DateUtils.dateOnly(DateTime.now());
-    final night = Stay(today, DateUtils.addDaysToDate(today, 1));
     try {
-      final result = await widget.repository.load(night);
+      final result = await widget.repository.load(tonight);
       if (mounted) setState(() => inventory = result);
     } on HotelException catch (e) {
       if (!mounted) return;
@@ -51,6 +73,7 @@ class _AdminRoomsState extends State<AdminRooms> {
       });
     } finally {
       if (mounted) setState(() => busy = false);
+      if (mounted && reloadPending) load();
     }
   }
 
@@ -62,13 +85,15 @@ class _AdminRoomsState extends State<AdminRooms> {
 
   Future<void> openRoomForm([Room? original]) async {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    final numbers = {for (final r in inventory!.rooms) r.number};
     final room = await Navigator.push<Room>(
       context,
       MaterialPageRoute(
         builder: (_) => RoomFormScreen(
           repository: widget.repository,
           prices: widget.prices,
-          numbers: {for (final r in inventory!.rooms) r.number},
+          numbers: numbers,
+          updates: updates,
           original: original,
         ),
       ),

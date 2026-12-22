@@ -1,27 +1,43 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/admin_rooms_repository.dart';
+import '../../data/realtime/hotel_event.dart';
+import '../live_state.dart';
 import '../load_error.dart';
 import '../rooms/catalog.dart';
 
 class RoomCalendar extends StatefulWidget {
-  const RoomCalendar({super.key, required this.room, required this.repository});
+  const RoomCalendar({
+    super.key,
+    required this.room,
+    required this.repository,
+    this.updates,
+  });
 
   final Room room;
   final AdminRoomsRepository repository;
+  final Stream<HotelEvent>? updates;
 
   @override
   State<RoomCalendar> createState() => _RoomCalendarState();
 }
 
-class _RoomCalendarState extends State<RoomCalendar> {
+class _RoomCalendarState extends LiveState<RoomCalendar> {
   late DateTime month = DateUtils.addMonthsToMonthDate(DateTime.now(), 0);
   Future<Set<DateTime>>? nights;
 
-  Future<Set<DateTime>> load() => widget.repository.occupiedNights(
-    widget.room,
-    Stay(month, DateUtils.addMonthsToMonthDate(month, 1)),
-  );
+  Stay get window => Stay(month, DateUtils.addMonthsToMonthDate(month, 1));
+
+  @override
+  Stream<HotelEvent>? get updates => widget.updates;
+
+  @override
+  void onHotelEvent(HotelEvent event) {
+    if (event.affectsRooms(window, roomNumber: widget.room.number)) refresh();
+  }
+
+  Future<Set<DateTime>> load() =>
+      widget.repository.occupiedNights(widget.room, window);
 
   void changeMonth(int offset) {
     setState(() {

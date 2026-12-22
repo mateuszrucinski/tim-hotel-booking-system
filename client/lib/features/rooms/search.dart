@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/guest_repository.dart';
 import '../../data/hotel_api.dart';
 import '../../data/local/saved_searches.dart';
+import '../../data/realtime/hotel_event.dart';
 import '../currency/price_format.dart';
+import '../live_state.dart';
 import '../load_error.dart';
 import 'catalog.dart';
 import 'saved_search_dialogs.dart';
@@ -14,11 +16,13 @@ class RoomSearch extends StatefulWidget {
     required this.repository,
     required this.onBook,
     this.savedSearches,
+    this.updates,
     this.priceFormat = const PriceFormat.pln(),
     this.version = 0,
   });
   final GuestRepository repository;
   final SavedSearches? savedSearches;
+  final Stream<HotelEvent>? updates;
   final PriceFormat priceFormat;
   final int version;
   final void Function(Room, Stay)? onBook;
@@ -26,7 +30,7 @@ class RoomSearch extends StatefulWidget {
   State<RoomSearch> createState() => _RoomSearchState();
 }
 
-class _RoomSearchState extends State<RoomSearch> {
+class _RoomSearchState extends LiveState<RoomSearch> {
   DateTime get today => DateUtils.dateOnly(DateTime.now());
   Stay get initial => Stay(today, DateUtils.addDaysToDate(today, 1));
   SavedSearch? editing;
@@ -39,6 +43,14 @@ class _RoomSearchState extends State<RoomSearch> {
   bool loading = true;
   HotelException? error;
   int request = 0;
+
+  @override
+  Stream<HotelEvent>? get updates => widget.updates;
+
+  @override
+  void onHotelEvent(HotelEvent event) {
+    if (event.affectsRooms(stay)) search(background: true);
+  }
 
   @override
   void initState() {
@@ -55,11 +67,11 @@ class _RoomSearchState extends State<RoomSearch> {
     }
   }
 
-  Future<void> search() async {
+  Future<void> search({bool background = false}) async {
     final current = ++request;
     setState(() {
       loading = true;
-      results = [];
+      if (!background) results = [];
       error = null;
     });
     try {
@@ -85,6 +97,7 @@ class _RoomSearchState extends State<RoomSearch> {
       if (!mounted || current != request) return;
       setState(() {
         error = e;
+        results = [];
         loading = false;
       });
     }

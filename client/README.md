@@ -23,7 +23,19 @@ W trybie `demo` aplikacja działa bez serwera. W trybie `keycloak` oba panele go
 3. Anuluj tę rezerwację i wróć do wyszukiwania. Pokój powinien być znów dostępny.
 4. Zarezerwuj go ponownie. Wybierz „Zamelduj się”, potem „Wymelduj się”. Zakończony pobyt trafi do historii.
 
-Listy odświeżają się po wejściu w zakładkę i przyciskiem „Odśwież”. Backend przechowuje pokoje i rezerwacje do restartu procesu.
+### Aktualizacje na żywo
+
+W trybie `keycloak` Flutter otwiera jedno połączenie WebSocket po zalogowaniu lub przywróceniu sesji. Adres wynika z `API_BASE_URL`. Dla `http://localhost:8080/api/` jest to `ws://localhost:8080/api/ws`, a dla HTTPS aplikacja używa `wss://`. Tryb demo nie łączy się z serwerem.
+
+Serwer [powiadamia o zmianach](../README.md#zmiany-na-żywo-websocket). Aplikacja pobiera aktualne dane przez REST i zachowuje filtry. Po utracie połączenia pojawia się komunikat, a ręczne odświeżanie nadal działa, jeśli API jest dostępne. Flutter ponawia połączenie po 1, 2, 4, 8, 16, a następnie co 30 sekund. Po ponownym połączeniu odświeża otwarte widoki. Wylogowanie zatrzymuje próby i zamyka połączenie.
+
+Żeby sprawdzić aktualizacje w dwóch sesjach, otwórz aplikację w dwóch profilach przeglądarki, np. w zwykłym i prywatnym oknie.
+
+1. Zaloguj się jako Anna i Jan. W obu oknach wyszukaj ten sam wolny pokój na ten sam termin.
+2. Zarezerwuj pokój jako Anna. U Jana pokój powinien zniknąć z wyników bez odświeżania strony.
+3. Anuluj rezerwację jako Anna. Pokój powinien wrócić na listę Jana.
+
+Test `flutter test test/integration/websocket_test.dart` uruchamia lokalny serwer HTTP i WebSocket. Sprawdza też scenariusz, w którym Jan traci połączenie przed anulowaniem rezerwacji i odzyskuje je po zmianie.
 
 ### Waluta cen
 
@@ -52,13 +64,13 @@ Zaloguj się jako administrator i otwórz „Pokoje”. Lista obejmuje wszystkie
 
 Pod formularzem edycji pokoju znajduje się miesięczny kalendarz dostępności. Szare, przekreślone daty oznaczają zajęte noce, a zielone oznaczają wolne. Ramka wyróżnia dzisiejszą datę. Noc w dniu wyjazdu pozostaje wolna, jeśli nie zaczyna się wtedy kolejny pobyt. Strzałkami zmienisz miesiąc. Przycisk „Odśwież dostępność” ponawia odczyt bez utraty zmian w formularzu.
 
-Po zapisaniu zmian odśwież „Pokoje” na koncie gościa, żeby sprawdzić nową ofertę. Usunięcie pokoju z aktywną rezerwacją lub trwającym pobytem jest zablokowane.
+Po zapisaniu zmian w trybie `keycloak` oferta w otwartej zakładce „Pokoje” gościa odświeża się automatycznie. Usunięcie pokoju z aktywną rezerwacją lub trwającym pobytem jest zablokowane.
 
 ### Rezerwacje administratora
 
 W zakładce „Rezerwacje” administrator widzi pobyty wszystkich gości. Możesz wyszukać gościa po imieniu, nazwisku lub e-mailu, wpisać kod rezerwacji albo numer pokoju i zawęzić wyniki według statusu oraz dni pobytu. Rozwiń kartę, żeby zobaczyć szczegóły i dostępne operacje. Kwota pochodzi z chwili rezerwacji.
 
-Przed zameldowaniem można anulować rezerwację. Zameldowanie jest dostępne od dnia przyjazdu do dnia poprzedzającego wyjazd. Po zameldowaniu można wymeldować gościa, także przed planowanym końcem pobytu. Każda operacja wymaga potwierdzenia. Panel ponownie pobiera listę po operacji i zachowuje filtry. Zmiany z innej sesji sprawdzisz przyciskiem „Odśwież rezerwacje”.
+Przed zameldowaniem można anulować rezerwację. Zameldowanie jest dostępne od dnia przyjazdu do dnia poprzedzającego wyjazd. Po zameldowaniu można wymeldować gościa, także przed planowanym końcem pobytu. Każda operacja wymaga potwierdzenia. Panel ponownie pobiera listę po operacji i po powiadomieniu o zmianie z innej sesji. Zachowuje filtry i rozwinięte szczegóły widocznych rezerwacji.
 
 ### Użytkownicy
 
@@ -71,6 +83,7 @@ W zakładce „Użytkownicy” administrator widzi konta gości i administrator�
 | `lib/app/config.dart` | Konfiguracja z `--dart-define` (tryb logowania, adres Keycloaka) |
 | `lib/data/local/saved_searches.dart` | Schemat SQLite i operacje na wyszukiwaniach gościa |
 | `lib/data/hotel_api.dart` | Wspólna obsługa żądań HTTP, tokenów i błędów |
+| `lib/data/realtime/` | Połączenie WebSocket, odnowienie tokena, ponowienia i obsługa zdarzeń |
 | `lib/data/nbp_exchange_rates.dart` | Pobieranie i przechowywanie kursów z [API NBP](https://api.nbp.pl/) |
 | `lib/features/currency/` | Przełącznik walut, przeliczanie i formatowanie cen |
 | `lib/data/admin_users_repository.dart` | Lista kont z API administratora lub lokalnego katalogu demo |

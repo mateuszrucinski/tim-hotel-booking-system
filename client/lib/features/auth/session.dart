@@ -20,7 +20,7 @@ abstract interface class AuthSession {
   Future<void> logout();
 
   /// Aktualny access token do nagłówka `Authorization: Bearer ...` (odświeżany w razie potrzeby).
-  Future<String?> accessToken();
+  Future<String?> accessToken({bool forceRefresh = false});
 }
 
 /// Token nie daje dostępu do aplikacji (brak roli GUEST lub ADMIN).

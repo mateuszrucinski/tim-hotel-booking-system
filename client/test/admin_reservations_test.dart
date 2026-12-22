@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hotel_booking_frontend/data/hotel_api.dart';
+import 'package:hotel_booking_frontend/data/realtime/hotel_event.dart';
 import 'package:hotel_booking_frontend/data/reservations_repository.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -18,13 +20,17 @@ Future<void> tap(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
 }
 
-Future<RoomCatalog> openPanel(WidgetTester tester, Size size) async {
+Future<RoomCatalog> openPanel(
+  WidgetTester tester,
+  Size size, {
+  Stream<HotelEvent>? updates,
+}) async {
   await tester.binding.setSurfaceSize(size);
   addTearDown(() => tester.binding.setSurfaceSize(null));
   final catalog = RoomCatalog.demo(DateTime.now());
   await tester.pumpWidget(
     MaterialApp(
-      home: Dashboard(DemoAccount.admin, catalog),
+      home: Dashboard(DemoAccount.admin, catalog, updates: updates),
       locale: const Locale('pl'),
       supportedLocales: const [Locale('pl')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -55,6 +61,30 @@ void expectReservationHeader(WidgetTester tester, String room, String status) {
 }
 
 void main() {
+  testWidgets('Zmiana z innej sesji zachowuje filtr i rozwinięte szczegóły', (
+    tester,
+  ) async {
+    final events = StreamController<HotelEvent>.broadcast();
+    addTearDown(events.close);
+    final catalog = await openPanel(
+      tester,
+      const Size(1280, 800),
+      updates: events.stream,
+    );
+    final booking = catalog.forAdmin(DemoAccount.admin).first;
+    await tester.enterText(find.byType(TextField), booking.code);
+    await tester.pumpAndSettle();
+    await tap(tester, booking.code);
+    expect(find.text('Anuluj rezerwację'), findsOneWidget);
+    expect(catalog.cancel(booking.owner, booking, DateTime.now()), isTrue);
+    events.add(ReservationChanged(booking.code));
+    await tester.pumpAndSettle();
+    expect(find.text('Rezerwacje · 1'), findsOneWidget);
+    expect(find.text('Anulowana'), findsOneWidget);
+    expect(find.text('Anuluj rezerwację'), findsNothing);
+    expect(find.textContaining('Liczba nocy'), findsOneWidget);
+  });
+
   testWidgets('Telefon – szczegóły i potwierdzenie anulowania pobytu', (
     tester,
   ) async {

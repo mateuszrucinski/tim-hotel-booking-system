@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hotel_booking_frontend/data/admin_rooms_repository.dart';
 import 'package:hotel_booking_frontend/data/hotel_api.dart';
+import 'package:hotel_booking_frontend/data/realtime/hotel_event.dart';
 import 'package:hotel_booking_frontend/features/admin/room_form.dart';
 import 'package:hotel_booking_frontend/features/rooms/catalog.dart';
 import 'package:http/http.dart' as http;
@@ -16,6 +18,8 @@ void main() {
       await tester.binding.setSurfaceSize(const Size(360, 740));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       final requests = <Map<String, String>>[];
+      final events = StreamController<HotelEvent>.broadcast();
+      addTearDown(events.close);
       final client = MockClient((request) async {
         final query = request.url.queryParameters;
         requests.add(query);
@@ -37,6 +41,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: RoomFormScreen(
+            updates: events.stream,
             original: const Room(102, RoomType.single, 220, 'Las'),
             numbers: const {102},
             repository: ApiAdminRoomsRepository(api),
@@ -71,6 +76,16 @@ void main() {
       await tap(find.byTooltip('Odśwież dostępność'));
       expect(requests[3], requests.first);
       expect(requests[4], requests.first);
+      final window = Stay(
+        DateTime.parse(requests.first['from']!),
+        DateTime.parse(requests.first['to']!),
+      );
+      events.add(AvailabilityChanged(101, window));
+      await tester.pumpAndSettle();
+      expect(requests, hasLength(5));
+      events.add(AvailabilityChanged(102, window));
+      await tester.pumpAndSettle();
+      expect(requests[5], requests.first);
       expect(find.text('Nowy opis'), findsOneWidget);
     },
   );
