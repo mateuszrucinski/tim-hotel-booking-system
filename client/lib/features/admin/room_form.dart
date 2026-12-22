@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/admin_rooms_repository.dart';
 import '../../data/hotel_api.dart';
+import '../currency/price_format.dart';
 import '../rooms/catalog.dart';
 import 'room_calendar.dart';
 
@@ -10,10 +11,12 @@ class RoomFormScreen extends StatelessWidget {
     super.key,
     required this.repository,
     required this.numbers,
+    this.prices = const PriceFormat.pln(),
     this.original,
   });
 
   final AdminRoomsRepository repository;
+  final PriceFormat prices;
   final Set<int> numbers;
   final Room? original;
 
@@ -57,6 +60,7 @@ class RoomFormScreen extends StatelessWidget {
                       padding: const EdgeInsets.all(20),
                       child: _RoomForm(
                         repository: repository,
+                        prices: prices,
                         numbers: numbers,
                         original: room,
                       ),
@@ -104,11 +108,13 @@ String? validateDescription(
 class _RoomForm extends StatefulWidget {
   const _RoomForm({
     required this.repository,
+    required this.prices,
     required this.numbers,
     required this.original,
   });
 
   final AdminRoomsRepository repository;
+  final PriceFormat prices;
   final Set<int> numbers;
   final Room? original;
 
@@ -121,6 +127,7 @@ class _RoomFormState extends State<_RoomForm> {
   late RoomType type = widget.original?.type ?? RoomType.single;
   late int number;
   late num price;
+  late num? previewPrice = widget.original?.price;
   bool saving = false;
   String? error;
   String description = '';
@@ -150,6 +157,7 @@ class _RoomFormState extends State<_RoomForm> {
   @override
   Widget build(BuildContext context) {
     final room = widget.original;
+    final showPreview = widget.prices.currency != Currency.pln;
     return PopScope(
       canPop: !saving,
       child: AbsorbPointer(
@@ -199,11 +207,17 @@ class _RoomFormState extends State<_RoomForm> {
                   decimal: true,
                 ),
                 textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Cena za noc (zł)',
-                  border: OutlineInputBorder(),
+                  helperText: showPreview && previewPrice != null
+                      ? 'Około ${widget.prices.format(previewPrice!)}'
+                      : null,
+                  border: const OutlineInputBorder(),
                   errorMaxLines: 2,
                 ),
+                onChanged: showPreview
+                    ? (v) => setState(() => previewPrice = parseRoomPrice(v))
+                    : null,
                 validator: (v) => parseRoomPrice(v) == null
                     ? 'Podaj cenę od 1 do 100 000 zł z dokładnością do grosza.'
                     : null,

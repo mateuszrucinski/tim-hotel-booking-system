@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hotel_booking_frontend/data/guest_repository.dart';
 import 'package:hotel_booking_frontend/data/local/saved_searches.dart';
+import 'package:hotel_booking_frontend/features/currency/price_format.dart';
 import 'package:hotel_booking_frontend/features/rooms/catalog.dart';
 import 'package:hotel_booking_frontend/features/rooms/search.dart';
 import 'package:material_ui/material_ui.dart';
@@ -30,6 +31,53 @@ class MemorySearches implements SavedSearches {
 }
 
 void main() {
+  testWidgets('Zapisane limity pozostają w PLN po zmianie waluty', (
+    tester,
+  ) async {
+    final catalog = RoomCatalog.demo(DateTime.now());
+    final repo = MemorySearches();
+    final rooms = DemoGuestRepository(catalog, 'a');
+    Future<void> show(PriceFormat prices) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: RoomSearch(
+              repository: rooms,
+              savedSearches: repo,
+              onBook: null,
+              priceFormat: prices,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await show(PriceFormat.foreign(Currency.usd, 4.1351, DateTime(2026)));
+    final slider = tester.widget<RangeSlider>(find.byType(RangeSlider));
+    const range = RangeValues(0, 400);
+    slider.onChanged!(range);
+    slider.onChangeEnd!(range);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('0,00 – 96,73 USD'), findsOneWidget);
+    await tester.tap(find.text('Zapisz wyszukiwanie'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'Weekend');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Zapisz'));
+    await tester.pumpAndSettle();
+    expect(repo.item!.max, 400);
+
+    await tester.tap(find.text('Zapisane'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('96,73 USD / noc'), findsOneWidget);
+    await tester.tap(find.text('Wyszukaj'));
+    await tester.pumpAndSettle();
+    await show(const PriceFormat.pln());
+    expect(find.textContaining('0 – 400 zł'), findsOneWidget);
+    expect(find.text('Dostępne pokoje · 3'), findsOneWidget);
+  });
+
   testWidgets('Zapis, odtworzenie i edycja filtrów na telefonie', (
     tester,
   ) async {

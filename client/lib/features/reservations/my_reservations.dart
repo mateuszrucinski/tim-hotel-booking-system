@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../currency/price_format.dart';
 import '../rooms/catalog.dart';
 
 String _dates(BuildContext context, Stay stay) {
@@ -11,21 +12,32 @@ Future<bool> confirmBooking(
   BuildContext context,
   Room room,
   Stay stay, {
+  required PriceFormat prices,
   BookingAction? action,
   num? totalPrice,
 }) async {
+  final total = totalPrice ?? room.total(stay);
+  final summary = [
+    '${room.type.label} · ${room.number}',
+    _dates(context, stay),
+    if (prices.currency == Currency.pln)
+      'Razem: ${pln(total)}'
+    else ...[
+      'Orientacyjnie: ${prices.format(total)}',
+      'Kwota rezerwacji: ${pln(total)}',
+    ],
+  ].join('\n');
   return await showDialog<bool>(
         context: context,
         builder: (dialog) => AlertDialog(
+          scrollable: true,
           title: Text(switch (action) {
             null => 'Potwierdź rezerwację',
             BookingAction.cancel => 'Anulować rezerwację?',
             BookingAction.checkIn => 'Zameldować się?',
             BookingAction.checkOut => 'Wymeldować się?',
           }),
-          content: Text(
-            '${room.type.label} · ${room.number}\n${_dates(context, stay)}\nRazem: ${pln(totalPrice ?? room.total(stay))}',
-          ),
+          content: Text(summary),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialog, false),
@@ -49,8 +61,10 @@ class MyReservations extends StatelessWidget {
     required this.bookings,
     required this.onSearch,
     required this.onChange,
+    this.prices = const PriceFormat.pln(),
   });
   final List<Reservation> bookings;
+  final PriceFormat prices;
   final VoidCallback onSearch;
   final void Function(Reservation, BookingAction)? onChange;
 
@@ -115,6 +129,7 @@ class MyReservations extends StatelessWidget {
                         : entry.value)
                   _BookingCard(
                     booking: booking,
+                    prices: prices,
                     today: today,
                     onChange: onChange,
                   ),
@@ -129,10 +144,12 @@ class MyReservations extends StatelessWidget {
 class _BookingCard extends StatelessWidget {
   const _BookingCard({
     required this.booking,
+    required this.prices,
     required this.today,
     required this.onChange,
   });
   final Reservation booking;
+  final PriceFormat prices;
   final DateTime today;
   final void Function(Reservation, BookingAction)? onChange;
   @override
@@ -195,7 +212,7 @@ class _BookingCard extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
-                  'Razem: ${pln(booking.totalPrice)}',
+                  'Razem: ${prices.format(booking.totalPrice)}',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 for (final action in BookingAction.values)
@@ -208,6 +225,7 @@ class _BookingCard extends StatelessWidget {
                                 context,
                                 room,
                                 stay,
+                                prices: prices,
                                 action: action,
                                 totalPrice: booking.totalPrice,
                               );

@@ -83,6 +83,7 @@ Ustalenia można prowadzić równolegle z pierwszym demo. Podłączać kolejne f
 - [x] **REST API pokoi administratora** – pobrać pełną listę oraz dostępność na dziś. Podłączyć dodawanie, edycję i usuwanie. Sprawdzono w przeglądarce zmianę ceny widoczną u gościa oraz odmowę usunięcia pokoju z aktywną rezerwacją.
 - [x] **REST API rezerwacji administratora** – lista wszystkich pobytów, wyszukiwanie i filtrowanie, anulowanie, zameldowanie i wymeldowanie po potwierdzeniu. W dwóch sesjach przeglądarki sprawdzono, że po ponownym pobraniu danych gość widzi statusy zmienione przez administratora.
 - [x] **REST API użytkowników** – lista kont z Keycloaka, wyszukiwanie i filtr roli, odświeżanie i przejście do rezerwacji po ID gościa. Sprawdzono dostęp administratora i odmowę dostępu dla gościa oraz bez tokena.
+- [x] **Waluta cen** – przełącznik PLN, EUR, USD, GBP i CHF w obu panelach. W Firefoksie na porcie 3000 sprawdzono pobranie tabeli A z NBP, zmianę waluty bez kolejnego zapytania, limity zapisanych wyszukiwań i kwotę w PLN przy potwierdzaniu rezerwacji.
 - [ ] Skonfigurować adres WebSocket i źródło zdarzeń.
 - [ ] Obsłużyć błędy walidacji, brak sesji, brak uprawnień, brak zasobu, konflikt i utratę połączenia. Sprawdzić dostęp z przeglądarki na porcie 3000 oraz z urządzenia mobilnego.
 - [x] Zaktualizować [README klienta](README.md) o uruchamianie obu trybów, konfigurację i scenariusze demonstracyjne.
