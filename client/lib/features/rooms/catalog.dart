@@ -1,5 +1,7 @@
 import '../auth/account.dart';
 
+export '../currency/price_format.dart' show pln;
+
 enum RoomType {
   single('Jednoosobowy'),
   doubleRoom('Dwuosobowy'),
@@ -29,13 +31,6 @@ class Room {
   num total(Stay stay) => price is int
       ? price * stay.nights
       : (price * 100).round() * stay.nights / 100;
-}
-
-String pln(num amount) {
-  final value = amount == amount.round()
-      ? amount.toStringAsFixed(0)
-      : amount.toStringAsFixed(2).replaceAll('.', ',');
-  return '$value zł';
 }
 
 enum Period {

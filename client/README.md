@@ -25,6 +25,14 @@ W trybie `demo` aplikacja działa bez serwera. W trybie `keycloak` oba panele go
 
 Listy odświeżają się po wejściu w zakładkę i przyciskiem „Odśwież”. Backend przechowuje pokoje i rezerwacje do restartu procesu.
 
+### Waluta cen
+
+Po zalogowaniu kliknij **PLN** w prawym górnym rogu i wybierz EUR, USD, GBP lub CHF. Wybór działa w panelach gościa i administratora do wylogowania lub przeładowania aplikacji. Menu pokazuje kurs i datę publikacji. Potwierdzenie rezerwacji zawiera również kwotę w złotych.
+
+Kwoty w innych walutach są orientacyjne. Ceny pokoi, rezerwacje i limity zapisanych wyszukiwań pozostają w PLN. Administrator wpisuje cenę w złotych, a pod polem widzi jej przeliczenie.
+
+Przy pierwszym wyborze obcej waluty aplikacja pobiera [tabelę A kursów średnich NBP](https://api.nbp.pl/api/exchangerates/tables/a/?format=json) bezpośrednio przez HTTPS. Zapytanie nie zawiera tokena hotelu ani danych rezerwacji. Przez godzinę kolejne wybory korzystają z tej samej tabeli. Jeśli pobranie się nie uda, ceny pozostają w dotychczasowej walucie i można wybrać „Ponów”. PLN działa bez połączenia z NBP.
+
 ### Zapisane wyszukiwania
 
 W „Pokojach” ustaw daty, typ pokoju i cenę za noc. Kliknij „Zapisz wyszukiwanie” i wpisz nazwę. Po ponownym uruchomieniu otwórz „Zapisane”. Przycisk „Wyszukaj” przywraca filtry i odświeża ofertę. Dla minionego terminu aplikacja poprosi o nowe daty. Ołówek otwiera edycję filtrów i nazwy, a kosz pozwala usunąć wpis po potwierdzeniu.
@@ -63,6 +71,8 @@ W zakładce „Użytkownicy” administrator widzi konta gości i administrator�
 | `lib/app/config.dart` | Konfiguracja z `--dart-define` (tryb logowania, adres Keycloaka) |
 | `lib/data/local/saved_searches.dart` | Schemat SQLite i operacje na wyszukiwaniach gościa |
 | `lib/data/hotel_api.dart` | Wspólna obsługa żądań HTTP, tokenów i błędów |
+| `lib/data/nbp_exchange_rates.dart` | Pobieranie i przechowywanie kursów z [API NBP](https://api.nbp.pl/) |
+| `lib/features/currency/` | Przełącznik walut, przeliczanie i formatowanie cen |
 | `lib/data/admin_users_repository.dart` | Lista kont z API administratora lub lokalnego katalogu demo |
 | `lib/data/admin_rooms_repository.dart` | Lista, dostępność i zarządzanie pokojami |
 | `lib/data/api_guest_repository.dart` | Wyszukiwanie i rezerwowanie pokoi przez gościa |

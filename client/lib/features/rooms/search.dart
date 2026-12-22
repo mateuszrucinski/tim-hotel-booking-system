@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/guest_repository.dart';
 import '../../data/hotel_api.dart';
 import '../../data/local/saved_searches.dart';
+import '../currency/price_format.dart';
 import '../load_error.dart';
 import 'catalog.dart';
 import 'saved_search_dialogs.dart';
@@ -13,10 +14,12 @@ class RoomSearch extends StatefulWidget {
     required this.repository,
     required this.onBook,
     this.savedSearches,
+    this.priceFormat = const PriceFormat.pln(),
     this.version = 0,
   });
   final GuestRepository repository;
   final SavedSearches? savedSearches;
+  final PriceFormat priceFormat;
   final int version;
   final void Function(Room, Stay)? onBook;
   @override
@@ -177,7 +180,8 @@ class _RoomSearchState extends State<RoomSearch> {
   Future<void> openSearches() async {
     final choice = await showDialog<SearchChoice>(
       context: context,
-      builder: (_) => SavedSearchDialog(widget.savedSearches!),
+      builder: (_) =>
+          SavedSearchDialog(widget.savedSearches!, widget.priceFormat),
     );
     if (!mounted || choice == null) return;
     final saved = choice.search;
@@ -203,6 +207,7 @@ class _RoomSearchState extends State<RoomSearch> {
     final theme = Theme.of(context);
     final green = theme.colorScheme.primary;
     final format = MaterialLocalizations.of(context).formatCompactDate;
+    final money = widget.priceFormat;
     final n = stay.nights;
     final nights =
         "$n ${n == 1
@@ -296,7 +301,7 @@ class _RoomSearchState extends State<RoomSearch> {
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            'Cena za noc   ${prices.start.round()} – ${prices.end.round()} zł',
+                            'Cena za noc   ${money.range(prices.start.round(), prices.end.round())}',
                             style: theme.textTheme.titleSmall,
                           ),
                         ],
@@ -307,6 +312,8 @@ class _RoomSearchState extends State<RoomSearch> {
                       child: RangeSlider(
                         padding: const EdgeInsets.symmetric(horizontal: 10),
                         values: prices,
+                        semanticFormatterCallback: (v) =>
+                            money.format(v.round()),
                         max: fullRange.end,
                         divisions: (fullRange.end ~/ 10).clamp(1, 100),
                         onChanged: (value) => setState(() {
@@ -426,13 +433,13 @@ class _RoomSearchState extends State<RoomSearch> {
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Text(
-                              pln(room.total(stay)),
+                              money.format(room.total(stay)),
                               style: theme.textTheme.titleLarge?.copyWith(
                                 color: green,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
-                            Text('$nights × ${pln(room.price)}'),
+                            Text('$nights × ${money.format(room.price)}'),
                             FilledButton(
                               onPressed: widget.onBook == null
                                   ? null

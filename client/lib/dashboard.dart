@@ -5,11 +5,14 @@ import 'data/admin_users_repository.dart';
 import 'data/guest_repository.dart';
 import 'data/hotel_api.dart';
 import 'data/local/saved_searches.dart';
+import 'data/nbp_exchange_rates.dart';
 import 'data/reservations_repository.dart';
 import 'features/admin/reservations.dart';
 import 'features/admin/rooms.dart';
 import 'features/admin/users.dart';
 import 'features/auth/account.dart';
+import 'features/currency/currency_menu.dart';
+import 'features/currency/price_format.dart';
 import 'features/load_error.dart';
 import 'features/reservations/my_reservations.dart';
 import 'features/rooms/catalog.dart';
@@ -26,12 +29,14 @@ class Dashboard extends StatefulWidget {
     this.adminRooms,
     this.adminReservations,
     this.adminUsers,
+    this.exchangeRates,
   }) : auth = auth ?? DemoAuth();
   final DemoAuth auth;
   final GuestRepository? guest;
   final AdminRoomsRepository? adminRooms;
   final ReservationsRepository? adminReservations;
   final AdminUsersRepository? adminUsers;
+  final NbpExchangeRates? exchangeRates;
   final Account account;
   @override
   State<Dashboard> createState() => _DashboardState();
@@ -40,6 +45,8 @@ class Dashboard extends StatefulWidget {
 class _DashboardState extends State<Dashboard> {
   int index = 0;
   Account? selectedGuest;
+  late final rates = widget.exchangeRates ?? NbpExchangeRates();
+  PriceFormat prices = const PriceFormat.pln();
 
   late final guest =
       widget.guest ?? DemoGuestRepository(widget.catalog, widget.account.email);
@@ -101,7 +108,7 @@ class _DashboardState extends State<Dashboard> {
   }
 
   Future<void> book(Room room, Stay stay) async {
-    final confirmed = await confirmBooking(context, room, stay);
+    final confirmed = await confirmBooking(context, room, stay, prices: prices);
     if (!mounted || !confirmed) return;
     await save(() => guest.reserve(room, stay));
   }
@@ -111,6 +118,7 @@ class _DashboardState extends State<Dashboard> {
     children: [
       RoomSearch(
         repository: guest,
+        priceFormat: prices,
         savedSearches: savedSearches,
         version: searchVersion,
         onBook: saving ? null : book,
@@ -127,6 +135,7 @@ class _DashboardState extends State<Dashboard> {
             }
             return MyReservations(
               bookings: snapshot.requireData,
+              prices: prices,
               onSearch: () => select(0),
               onChange: saving
                   ? null
@@ -141,9 +150,10 @@ class _DashboardState extends State<Dashboard> {
   );
 
   Widget adminSection() => switch (index) {
-    0 => AdminRooms(repository: adminRooms),
+    0 => AdminRooms(repository: adminRooms, prices: prices),
     1 => AdminReservations(
       repository: adminReservations,
+      prices: prices,
       initialGuest: selectedGuest,
     ),
     _ => AdminUsers(
@@ -163,8 +173,18 @@ class _DashboardState extends State<Dashboard> {
     final wide = MediaQuery.sizeOf(context).width >= 800;
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.account.name),
+        titleSpacing: wide ? null : 8,
+        title: Text(
+          widget.account.name,
+          style: wide ? null : Theme.of(context).textTheme.titleMedium,
+          overflow: TextOverflow.ellipsis,
+        ),
         actions: [
+          CurrencyMenu(
+            prices: prices,
+            rates: rates,
+            onChanged: (value) => setState(() => prices = value),
+          ),
           if (widget.account.role == Role.guest)
             IconButton(
               tooltip: 'Odśwież',

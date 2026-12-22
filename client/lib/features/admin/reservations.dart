@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/hotel_api.dart';
 import '../../data/reservations_repository.dart';
 import '../auth/account.dart';
+import '../currency/price_format.dart';
 import '../load_error.dart';
 import '../rooms/catalog.dart';
 import 'reservation_filters.dart';
@@ -12,10 +13,12 @@ class AdminReservations extends StatefulWidget {
     super.key,
     required this.repository,
     this.initialGuest,
+    this.prices = const PriceFormat.pln(),
   });
 
   final ReservationsRepository repository;
   final Account? initialGuest;
+  final PriceFormat prices;
 
   @override
   State<AdminReservations> createState() => _AdminReservationsState();
@@ -259,6 +262,7 @@ class _AdminReservationsState extends State<AdminReservations> {
               _ReservationCard(
                 key: ValueKey(booking.code),
                 booking: booking,
+                prices: widget.prices,
                 status: ReservationStatus.of(booking, today),
                 today: today,
                 onChange: busy ? null : change,
@@ -274,12 +278,14 @@ class _ReservationCard extends StatelessWidget {
   const _ReservationCard({
     super.key,
     required this.booking,
+    required this.prices,
     required this.status,
     required this.today,
     required this.onChange,
   });
 
   final Reservation booking;
+  final PriceFormat prices;
   final ReservationStatus status;
 
   final DateTime today;
@@ -412,7 +418,7 @@ class _ReservationCard extends StatelessWidget {
                 children: [
                   Text(dates),
                   Text(
-                    pln(booking.totalPrice),
+                    prices.format(booking.totalPrice),
                     style: theme.textTheme.titleSmall,
                   ),
                 ],
@@ -427,7 +433,9 @@ class _ReservationCard extends StatelessWidget {
           Text(room.type.label, style: theme.textTheme.titleMedium),
           if (room.description.isNotEmpty) Text(room.description),
           const SizedBox(height: 8),
-          Text('Liczba nocy: ${stay.nights} · ${pln(room.price)} / noc'),
+          Text(
+            'Liczba nocy: ${stay.nights} · ${prices.format(room.price)} / noc',
+          ),
           Wrap(
             alignment: WrapAlignment.end,
             spacing: 8,

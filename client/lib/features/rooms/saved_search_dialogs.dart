@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/local/saved_searches.dart';
+import '../currency/price_format.dart';
 import '../load_error.dart';
 
 class SearchNameDialog extends StatefulWidget {
@@ -51,8 +52,9 @@ class _SearchNameDialogState extends State<SearchNameDialog> {
 typedef SearchChoice = ({SavedSearch search, bool edit});
 
 class SavedSearchDialog extends StatefulWidget {
-  const SavedSearchDialog(this.repository, {super.key});
+  const SavedSearchDialog(this.repository, this.prices, {super.key});
   final SavedSearches repository;
+  final PriceFormat prices;
 
   @override
   State<SavedSearchDialog> createState() => _SavedSearchDialogState();
@@ -137,8 +139,8 @@ class _SavedSearchDialogState extends State<SavedSearchDialog> {
   Widget tile(SavedSearch entry) {
     final date = MaterialLocalizations.of(context).formatCompactDate;
     final price = entry.max == null
-        ? 'od ${entry.min} zł'
-        : '${entry.min}–${entry.max} zł';
+        ? 'od ${widget.prices.format(entry.min)}'
+        : widget.prices.range(entry.min, entry.max!);
     void choose(bool edit) =>
         Navigator.pop(context, (search: entry, edit: edit));
     return Column(

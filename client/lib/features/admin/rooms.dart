@@ -2,13 +2,19 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/admin_rooms_repository.dart';
 import '../../data/hotel_api.dart';
+import '../currency/price_format.dart';
 import '../load_error.dart';
 import '../rooms/catalog.dart';
 import 'room_form.dart';
 
 class AdminRooms extends StatefulWidget {
-  const AdminRooms({super.key, required this.repository});
+  const AdminRooms({
+    super.key,
+    required this.repository,
+    this.prices = const PriceFormat.pln(),
+  });
   final AdminRoomsRepository repository;
+  final PriceFormat prices;
   @override
   State<AdminRooms> createState() => _AdminRoomsState();
 }
@@ -61,6 +67,7 @@ class _AdminRoomsState extends State<AdminRooms> {
       MaterialPageRoute(
         builder: (_) => RoomFormScreen(
           repository: widget.repository,
+          prices: widget.prices,
           numbers: {for (final r in inventory!.rooms) r.number},
           original: original,
         ),
@@ -269,7 +276,7 @@ class _AdminRoomsState extends State<AdminRooms> {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
-                            '${pln(room.price)} / noc',
+                            '${widget.prices.format(room.price)} / noc',
                             style: theme.textTheme.titleMedium,
                           ),
                           Text(
