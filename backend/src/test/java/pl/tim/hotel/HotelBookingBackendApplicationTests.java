@@ -3,8 +3,8 @@ package pl.tim.hotel;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import pl.tim.hotel.reservation.ReservationRepository;
-import pl.tim.hotel.room.RoomRepository;
+import pl.tim.hotel.repository.ReservationRepository;
+import pl.tim.hotel.repository.RoomRepository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

@@ -5,12 +5,12 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
-import pl.tim.hotel.reservation.Reservation;
-import pl.tim.hotel.reservation.ReservationRepository;
-import pl.tim.hotel.reservation.ReservationStatus;
-import pl.tim.hotel.room.Room;
-import pl.tim.hotel.room.RoomRepository;
-import pl.tim.hotel.room.RoomType;
+import pl.tim.hotel.model.Reservation;
+import pl.tim.hotel.model.ReservationStatus;
+import pl.tim.hotel.model.Room;
+import pl.tim.hotel.model.RoomType;
+import pl.tim.hotel.repository.ReservationRepository;
+import pl.tim.hotel.repository.RoomRepository;
 
 import java.math.BigDecimal;
 import java.time.Clock;
